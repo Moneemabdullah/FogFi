@@ -3,6 +3,7 @@
 //! Start reading in `pipeline.rs`, which runs all steps in order.
 
 pub mod atmospheric_light;
+pub mod clahe;
 pub mod dark_channel;
 pub mod errors;
 pub mod guided_filter;

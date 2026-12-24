@@ -9,11 +9,11 @@ be installed. It uses classical image processing, not neural networks.
 
 ## Status
 
-**Phase 3 of 13 is done.** The engine can remove fog from an image. The page
-cannot use it yet: that comes in Phases 5 to 8.
+**Phase 4 of 13 is done.** The engine can remove fog from an image and raise its
+contrast with CLAHE. The page cannot use it yet: that comes in Phases 5 to 8.
 
-Known limits: very dense fog can take on a blue tint, skies can turn too dark,
-and the fog colour is less accurate if no distant haze is visible.
+Known limits: very dense fog can take on a blue tint and look grainy, skies can
+turn too dark, and the fog colour is less accurate if no distant haze is visible.
 
 ## Run it
 

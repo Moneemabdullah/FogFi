@@ -69,6 +69,11 @@ pub(crate) fn to_color(&[r, g, b, _alpha]: &[u8; 4]) -> Color {
     [r, g, b].map(|byte| f32::from(byte) / 255.0)
 }
 
+/// Brightness as the eye sees it: green counts most, blue least.
+pub(crate) fn brightness([r, g, b]: Color) -> f32 {
+    0.299 * r + 0.587 * g + 0.114 * b
+}
+
 /// A map with one number per pixel, such as the dark channel. It owns its values.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Plane {
