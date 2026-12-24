@@ -46,6 +46,23 @@ flowchart LR
     V --> B[Browser]
 ```
 
+## Speed
+
+The engine has one thread and works in three modes, set on the Settings page. Fog
+changes slowly across a picture, so the faster modes estimate it on a smaller
+copy and then remove it at full size.
+
+| Mode | Fog is estimated on | Difference to Quality |
+|---|---|---|
+| Fast | at most 192 pixels | thin objects, such as twigs, can be a little lighter |
+| Balanced | at most 320 pixels | not visible on our test photos |
+| Quality | the full picture | none |
+
+The engine uses WebAssembly SIMD: one instruction calculates several numbers. It
+needs Chrome 91, Firefox 89, Safari 16.4 or newer. `rust-engine/.cargo/config.toml`
+turns it on for every build, so that hidden folder must be copied along with the
+code. A `RUSTFLAGS` environment variable would switch it off.
+
 ## Commands
 
 | Task | Folder | Command |
@@ -56,6 +73,7 @@ flowchart LR
 | View the production build | `web` | `npm run preview` |
 | Test the engine | `rust-engine` | `cargo test` |
 | Test the engine from JavaScript | `web` | `npm test` |
+| Measure the engine's speed | `web` | `npm run bench`, or `npm run bench -- --chrome` |
 | Test the screens (needs Google Chrome) | `web` | `npm run test:e2e` |
 | Run one test | `rust-engine` | `cargo test fast_version` |
 | Run the tests in Docker | project folder | `docker compose run --rm --build test` |

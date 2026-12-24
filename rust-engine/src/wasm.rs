@@ -33,6 +33,10 @@ pub struct FogSettings {
     /// Contrast limit of CLAHE, at least 1. `undefined` turns CLAHE off.
     #[wasm_bindgen(js_name = claheClip)]
     pub clahe_clip: Option<f32>,
+    /// Longest side, in pixels, of the smaller copy on which the fog is estimated.
+    /// Smaller is faster and less precise. 0 estimates at full size.
+    #[wasm_bindgen(js_name = estimationSide)]
+    pub estimation_side: u32,
 }
 
 #[wasm_bindgen]
@@ -47,6 +51,21 @@ impl FogSettings {
             dark_kernel: defaults.dark_kernel as u32,
             guided_radius: defaults.guided_radius as u32,
             clahe_clip: defaults.clahe_clip,
+            estimation_side: defaults.estimation_side as u32,
+        }
+    }
+}
+
+impl FogSettings {
+    fn params(&self) -> FogParams {
+        FogParams {
+            omega: self.omega,
+            t_min: self.min_transmission,
+            dark_kernel: self.dark_kernel as usize,
+            guided_radius: self.guided_radius as usize,
+            clahe_clip: self.clahe_clip,
+            estimation_side: self.estimation_side as usize,
+            ..FogParams::default()
         }
     }
 }
@@ -62,16 +81,40 @@ pub fn remove_fog(
     height: u32,
     settings: &FogSettings,
 ) -> Result<Clamped<Vec<u8>>, JsError> {
-    let params = FogParams {
-        omega: settings.omega,
-        t_min: settings.min_transmission,
-        dark_kernel: settings.dark_kernel as usize,
-        guided_radius: settings.guided_radius as usize,
-        clahe_clip: settings.clahe_clip,
-        ..FogParams::default()
-    };
     let image = RgbaImage::new(&pixels, width as usize, height as usize)?;
-    Ok(Clamped(pipeline::remove_fog(image, &params)?))
+    Ok(Clamped(pipeline::remove_fog(image, &settings.params())?))
+}
+
+/// Removes fog from the frames of one video without flicker.
+///
+/// Like `FogSettings`, it lives in WebAssembly memory: keep one and reuse it.
+#[wasm_bindgen]
+pub struct VideoFogRemover(pipeline::VideoFogRemover);
+
+#[wasm_bindgen]
+impl VideoFogRemover {
+    #[wasm_bindgen(constructor)]
+    #[allow(clippy::new_without_default)] // only JavaScript creates this object
+    pub fn new() -> Self {
+        Self(pipeline::VideoFogRemover::default())
+    }
+
+    /// Removes fog from the next frame. Takes and returns the same as `removeFog`.
+    pub fn process(
+        &mut self,
+        pixels: Clamped<Vec<u8>>,
+        width: u32,
+        height: u32,
+        settings: &FogSettings,
+    ) -> Result<Clamped<Vec<u8>>, JsError> {
+        let frame = RgbaImage::new(&pixels, width as usize, height as usize)?;
+        Ok(Clamped(self.0.process(frame, &settings.params())?))
+    }
+
+    /// Forgets the earlier frames. Call it before another video starts.
+    pub fn reset(&mut self) {
+        self.0.reset();
+    }
 }
 
 /// Returns the engine version from Cargo.toml.
