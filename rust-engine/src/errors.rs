@@ -25,6 +25,8 @@ pub enum FogError {
     InvalidRadius,
     /// The guided filter epsilon is not above 0.
     InvalidEpsilon(f32),
+    /// The minimum transmission is not above 0 and at most 1.
+    InvalidMinTransmission(f32),
 }
 
 /// The text shown to the user.
@@ -53,6 +55,12 @@ impl fmt::Display for FogError {
             Self::InvalidRadius => write!(f, "guided filter radius must be at least 1"),
             Self::InvalidEpsilon(epsilon) => {
                 write!(f, "guided filter epsilon must be above 0, got {epsilon}")
+            }
+            Self::InvalidMinTransmission(t_min) => {
+                write!(
+                    f,
+                    "minimum transmission must be above 0 and at most 1, got {t_min}"
+                )
             }
             Self::InvalidLight(light) => {
                 write!(
