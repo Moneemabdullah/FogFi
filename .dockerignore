@@ -1,0 +1,15 @@
+# Docker gets only what is listed here with "!". Everything else, such as .git,
+# local settings and private files, can never end up in an image.
+*
+!rust-toolchain.toml
+!rust-engine/
+!web/
+!docker/
+
+# Created by the build itself.
+rust-engine/target/
+web/node_modules/
+web/dist/
+web/test-results/
+web/src/wasm/
+**/.env*

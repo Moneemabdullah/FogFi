@@ -43,7 +43,8 @@ nvm install 24
 
 ## 4. Docker
 
-Only needed from Phase 12. Follow https://docs.docker.com/engine/install/ and check:
+Optional: it runs FogFi without the tools above, see [docker.md](docker.md).
+Follow https://docs.docker.com/engine/install/ and check:
 
 ```bash
 docker --version

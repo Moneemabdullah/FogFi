@@ -1,0 +1,6 @@
+# Cargo reads this file for every build inside rust-engine/, also when wasm-pack
+# starts it. An environment variable called RUSTFLAGS would replace this setting.
+[target.wasm32-unknown-unknown]
+# simd128 lets one instruction calculate four numbers at once. The compiler uses
+# it on its own in simple loops. Needs Chrome 91, Firefox 89 or Safari 16.4.
+rustflags = ["-C", "target-feature=+simd128"]

@@ -12,6 +12,7 @@
     "build": "npm run wasm && tsc && vite build",
     "preview": "vite preview",
     "test": "npm run wasm && node --test \"tests/*.test.js\"",
+    "bench": "npm run wasm && node bench/bench.js",
     "test:e2e": "playwright test"
   },
   "dependencies": {

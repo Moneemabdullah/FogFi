@@ -3,8 +3,10 @@
 //! The fog model:  I = J * t + A * (1 - t)
 //! Solved for J:   J = (I - A) / max(t, t_min) + A
 
+use std::array;
+
 use crate::errors::FogError;
-use crate::image::{Color, Plane, RgbaImage, to_color};
+use crate::image::{Color, Plane, RgbaImage, to_byte};
 
 /// Removes the fog and returns new RGBA bytes. Alpha is copied unchanged.
 ///
@@ -23,24 +25,26 @@ pub fn reconstruct(
         return Err(FogError::InvalidMinTransmission(t_min));
     }
 
-    let mut out = Vec::with_capacity(transmission.values().len() * 4);
-    for (pixel, &t) in image.pixels().iter().zip(transmission.values()) {
-        let t = t.max(t_min);
-        let color = to_color(pixel);
-        for channel in 0..3 {
-            out.push(to_byte(
-                (color[channel] - light[channel]) / t + light[channel],
-            ));
-        }
-        out.push(pixel[3]);
+    // Calculated with bytes instead of 0 to 1, which saves two conversions. The
+    // light and factor for alpha are chosen so that alpha does not change.
+    let [r, g, b] = light.map(|value| value * 255.0);
+    let light = [r, g, b, 0.0];
+    let mut out = vec![0; transmission.values().len() * 4];
+    for ((out, pixel), &t) in out
+        .as_chunks_mut()
+        .0
+        .iter_mut()
+        .zip(image.pixels())
+        .zip(transmission.values())
+    {
+        let factor = 1.0 / t.max(t_min);
+        let factors = [factor, factor, factor, 1.0];
+        // Four equal steps, which the compiler turns into one SIMD step.
+        *out = array::from_fn::<u8, 4, _>(|i| {
+            to_byte((f32::from(pixel[i]) - light[i]) * factors[i] + light[i])
+        });
     }
     Ok(out)
-}
-
-/// Converts 0..1 to 0..255. In Rust, `as u8` limits values that do not fit
-/// to 0 or 255 instead of wrapping around.
-fn to_byte(value: f32) -> u8 {
-    (value * 255.0).round() as u8
 }
 
 #[cfg(test)]

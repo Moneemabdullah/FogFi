@@ -3,6 +3,11 @@ import { defineConfig } from "@playwright/test";
 // Agents or developers can test at the same time by choosing different ports.
 const port = Number(process.env.PORT ?? 5173);
 
+// The offline tests need the production build instead of the development server.
+// They have no screens of their own, so one size is enough.
+const offlineTests = "pwa.spec.ts";
+const size = (width: number, height: number) => ({ viewport: { width, height } });
+
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -14,9 +19,14 @@ export default defineConfig({
     channel: "chrome", // the installed Chrome, which can also play and record video
   },
   projects: [
-    { name: "phone", use: { viewport: { width: 375, height: 740 }, hasTouch: true } },
-    { name: "tablet", use: { viewport: { width: 768, height: 1024 } } },
-    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+    {
+      name: "phone",
+      testIgnore: offlineTests,
+      use: { ...size(375, 740), hasTouch: true },
+    },
+    { name: "tablet", testIgnore: offlineTests, use: size(768, 1024) },
+    { name: "desktop", testIgnore: offlineTests, use: size(1280, 800) },
+    { name: "offline", testMatch: offlineTests, use: size(1280, 800) },
   ],
   webServer: {
     command: `npm run wasm && npx vite --port ${port} --strictPort`,

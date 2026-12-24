@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   FogSettings,
+  VideoFogRemover,
   engineVersion,
   initSync,
   removeFog,
@@ -46,6 +47,13 @@ function meanSquaredError(a, b) {
   return a.reduce((sum, value, i) => sum + (value - b[i]) ** 2, 0) / a.length;
 }
 
+/**
+ * Compares pixels. Do not use `assert.deepEqual` for this: if it fails, it lists
+ * every difference, which takes more than 10 GB of memory for a whole picture.
+ */
+const samePixels = (a, b) =>
+  a.length === b.length && a.every((value, i) => value === b[i]);
+
 /** Settings that suit the small test picture, plus the given changes. */
 function settings(changes = {}) {
   return Object.assign(new FogSettings(), {
@@ -66,6 +74,7 @@ test("offers the documented defaults", () => {
   assert.equal(defaults.darkKernel, 15);
   assert.equal(defaults.guidedRadius, 60);
   assert.equal(defaults.claheClip, 2);
+  assert.equal(defaults.estimationSide, 0);
 });
 
 test("removes fog and leaves the input unchanged", () => {
@@ -74,7 +83,7 @@ test("removes fog and leaves the input unchanged", () => {
 
   assert.ok(result instanceof Uint8ClampedArray);
   assert.equal(result.length, input.length);
-  assert.deepEqual(input, foggy);
+  assert.ok(samePixels(input, foggy), "the input was changed");
   const before = meanSquaredError(foggy, clear);
   const after = meanSquaredError(result, clear);
   assert.ok(after < before / 2, `error ${before} -> ${after}`);
@@ -90,8 +99,9 @@ test("every setting reaches the engine", () => {
     { guidedRadius: 4 },
     { claheClip: 4 },
     { claheClip: undefined },
+    { estimationSide: 40 },
   ]) {
-    assert.notDeepEqual(run(change), normal, JSON.stringify(change));
+    assert.ok(!samePixels(run(change), normal), JSON.stringify(change));
   }
 });
 
@@ -107,21 +117,90 @@ test("throws readable errors and keeps working afterwards", () => {
     [foggy, WIDTH, HEIGHT, { darkKernel: 4 }, /kernel must be odd/],
     [foggy, WIDTH, HEIGHT, { guidedRadius: 0 }, /radius must be at least 1/],
     [foggy, WIDTH, HEIGHT, { claheClip: 0.5 }, /clip limit must be at least 1/],
+    // Windows shrink with the smaller copy, which must not hide a wrong value.
+    [foggy, WIDTH, HEIGHT, { darkKernel: 4, estimationSide: 40 }, /kernel must be odd/],
+    [foggy, WIDTH, HEIGHT, { guidedRadius: 0, estimationSide: 40 }, /at least 1/],
   ];
+  const video = new VideoFogRemover();
   for (const [pixels, width, height, changes, message] of cases) {
-    assert.throws(() => removeFog(pixels, width, height, settings(changes)), {
-      name: "Error",
-      message,
-    });
+    const expected = { name: "Error", message };
+    const invalid = settings(changes);
+    assert.throws(() => removeFog(pixels, width, height, invalid), expected);
+    assert.throws(() => video.process(pixels, width, height, invalid), expected);
   }
+  assert.equal(video.process(foggy, WIDTH, HEIGHT, settings()).length, foggy.length);
   assert.equal(removeFog(foggy, WIDTH, HEIGHT, settings()).length, foggy.length);
+});
+
+test("estimating on a smaller copy gives nearly the same result", () => {
+  const run = (estimationSide) =>
+    removeFog(foggy, WIDTH, HEIGHT, settings({ claheClip: undefined, estimationSide }));
+  const full = run(0);
+  const change = meanSquaredError(full, foggy);
+  for (const side of [120, 80, 40]) {
+    const difference = meanSquaredError(run(side), full);
+    assert.ok(difference < change * 0.02, `side ${side}: ${difference} of ${change}`);
+  }
+  assert.ok(samePixels(run(WIDTH), full), "nothing to shrink");
+});
+
+test("works for tiny, thin and very wide images with every estimation side", () => {
+  // Lengths above 65535 multiplied with each other do not fit into 32 bits.
+  for (const [width, height] of [[1, 1], [2, 3], [1, 50], [50, 1], [70000, 2]]) {
+    const pixels = picture(width, height, () => [90, 120, 150]);
+    for (const estimationSide of [0, 1, 2, 7, 49, 69000, 2 ** 32 - 1]) {
+      const result = removeFog(
+        pixels,
+        width,
+        height,
+        settings({ claheClip: undefined, estimationSide }),
+      );
+      // A plain image must stay plain and keep its colour: it is all "fog".
+      assert.equal(result.length, pixels.length);
+      assert.ok(
+        result.every((value, i) => Math.abs(value - pixels[i]) <= 1),
+        `${width} x ${height}, side ${estimationSide}`,
+      );
+    }
+  }
+});
+
+test("a video changes the fog colour slowly until reset", () => {
+  const video = new VideoFogRemover();
+  const options = settings({ claheClip: undefined, estimationSide: 80 });
+  const next = () => video.process(foggy, WIDTH, HEIGHT, options);
+  const single = removeFog(foggy, WIDTH, HEIGHT, options);
+  assert.ok(samePixels(next(), single), "the first frame has nothing before it");
+
+  // A darker scene pulls the remembered fog colour away from the right one.
+  const dark = picture(WIDTH, HEIGHT, () => [60, 60, 60]);
+  for (let i = 0; i < 10; i++) video.process(dark, WIDTH, HEIGHT, options);
+  const errors = Array.from({ length: 40 }, () => meanSquaredError(next(), single));
+  assert.ok(errors[0] > 10, `no smoothing: ${errors[0]}`);
+  assert.ok(errors[10] < errors[0] / 2, "comes closer with every frame");
+  assert.ok(errors[39] < 1, `arrives in the end: ${errors[39]}`);
+
+  video.process(dark, WIDTH, HEIGHT, options);
+  video.reset();
+  assert.ok(samePixels(next(), single), "reset forgets the earlier frames");
+  video.process(dark, WIDTH, HEIGHT, options);
+  assert.ok(
+    samePixels(removeFog(foggy, WIDTH, HEIGHT, options), single),
+    "single images do not depend on a video",
+  );
 });
 
 // A video has thousands of frames, so even a small leak would crash the page.
 test("memory does not grow from frame to frame", () => {
-  const reused = settings();
+  const video = new VideoFogRemover();
+  const small = settings({ estimationSide: 80 });
+  const full = settings();
   const run = (count) => {
-    for (let i = 0; i < count; i++) removeFog(foggy, WIDTH, HEIGHT, reused);
+    for (let i = 0; i < count; i++) {
+      removeFog(foggy, WIDTH, HEIGHT, full);
+      video.process(foggy, WIDTH, HEIGHT, small);
+      if (i % 10 === 0) video.reset();
+    }
     return memory.buffer.byteLength;
   };
   const warm = run(5);

@@ -1,0 +1,79 @@
+# Checks every pull request and every change on main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer commit makes the running check of the same branch useless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job, because each job would have to install the tools again.
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Keep Rust tools and compiled code between runs
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/bin/wasm-pack
+            ~/.cargo/registry
+            ~/.cache/.wasm-pack
+            rust-engine/target
+          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'rust-engine/Cargo.lock', '.github/workflows/ci.yml') }}
+
+      # rustup is part of the runner and reads rust-toolchain.toml.
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Install wasm-pack
+        run: command -v wasm-pack || cargo install wasm-pack --version 0.15.2 --locked
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Engine format
+        working-directory: rust-engine
+        run: cargo fmt --check
+      - name: Engine lint
+        working-directory: rust-engine
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Engine tests
+        working-directory: rust-engine
+        run: cargo test
+
+      - name: Engine tests from JavaScript
+        run: npm test
+      - name: Production build
+        run: npm run build
+      # Uses the Google Chrome that is part of the runner.
+      - name: Screen tests
+        run: npm run test:e2e
+
+      - name: Keep the screenshots of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
