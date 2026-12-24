@@ -5,6 +5,7 @@ target/
 node_modules/
 dist/
 *.tsbuildinfo
+test-results/
 # Generated from rust-engine/ by `npm run wasm`
 web/src/wasm/
 
