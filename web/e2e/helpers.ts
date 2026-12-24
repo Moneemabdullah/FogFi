@@ -18,3 +18,17 @@ export function collectErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/**
+ * Delays every engine request, so that a test can act while fog is being removed.
+ * Without this it would depend on the speed of the computer. Call before opening the page.
+ */
+export async function slowEngine(page: Page, milliseconds: number) {
+  await page.addInitScript((delay) => {
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (this: Worker, ...args: any[]) {
+      if (args[0]?.settings) setTimeout(() => post.apply(this, args as any), delay);
+      else post.apply(this, args as any);
+    };
+  }, milliseconds);
+}
