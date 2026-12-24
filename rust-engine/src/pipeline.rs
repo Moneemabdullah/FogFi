@@ -1,10 +1,11 @@
 //! Runs all fog-removal steps in order.
 
 use crate::atmospheric_light::atmospheric_light;
+use crate::clahe::clahe;
 use crate::dark_channel::dark_channel;
 use crate::errors::FogError;
 use crate::guided_filter::guided_filter;
-use crate::image::{Plane, RgbaImage};
+use crate::image::{Plane, RgbaImage, brightness};
 use crate::reconstruction::reconstruct;
 use crate::transmission::estimate_transmission;
 
@@ -24,6 +25,9 @@ pub struct FogParams {
     pub guided_radius: usize,
     /// Smoothing strength of the guided filter, above 0.
     pub guided_epsilon: f32,
+    /// `Some(limit)` raises contrast with CLAHE at the end, limit at least 1.
+    /// `None` skips CLAHE.
+    pub clahe_clip: Option<f32>,
 }
 
 impl Default for FogParams {
@@ -34,6 +38,7 @@ impl Default for FogParams {
             dark_kernel: 15,
             guided_radius: 60,
             guided_epsilon: 0.001,
+            clahe_clip: Some(2.0),
         }
     }
 }
@@ -51,12 +56,15 @@ pub fn remove_fog(image: RgbaImage, params: &FogParams) -> Result<Vec<u8>, FogEr
         params.guided_radius,
         params.guided_epsilon,
     )?;
-    reconstruct(image, light, &transmission, params.t_min)
-}
+    let clear = reconstruct(image, light, &transmission, params.t_min)?;
 
-/// Brightness as the eye sees it: green counts most, blue least.
-fn brightness([r, g, b]: [f32; 3]) -> f32 {
-    0.299 * r + 0.587 * g + 0.114 * b
+    match params.clahe_clip {
+        Some(limit) => clahe(
+            RgbaImage::new(&clear, image.width(), image.height())?,
+            limit,
+        ),
+        None => Ok(clear),
+    }
 }
 
 #[cfg(test)]
@@ -76,11 +84,13 @@ mod tests {
         squares.sum::<f64>() / a.len() as f64
     }
 
-    /// Settings suited to the small test image.
+    /// Settings suited to the small test image. Without CLAHE, which changes the
+    /// contrast on purpose and would hide errors in the fog removal.
     fn small_params() -> FogParams {
         FogParams {
             dark_kernel: 9,
             guided_radius: 16,
+            clahe_clip: None,
             ..FogParams::default()
         }
     }
@@ -133,6 +143,21 @@ mod tests {
     }
 
     #[test]
+    fn clahe_runs_last_and_only_if_wanted() {
+        let foggy = add_fog(&scene(WIDTH, HEIGHT), WIDTH, [0.9; 3], |_, _| 0.5);
+        let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
+        let without = remove_fog(image, &small_params()).unwrap();
+        let params = FogParams {
+            clahe_clip: Some(3.0),
+            ..small_params()
+        };
+        let clear = RgbaImage::new(&without, WIDTH, HEIGHT).unwrap();
+        let expected = clahe(clear, 3.0).unwrap();
+        assert_ne!(expected, without);
+        assert_eq!(remove_fog(image, &params).unwrap(), expected);
+    }
+
+    #[test]
     fn omega_zero_changes_almost_nothing() {
         let data = scene(WIDTH, HEIGHT);
         let image = RgbaImage::new(&data, WIDTH, HEIGHT).unwrap();
@@ -179,6 +204,10 @@ mod tests {
             },
             FogParams {
                 guided_epsilon: 0.0,
+                ..good.clone()
+            },
+            FogParams {
+                clahe_clip: Some(0.5),
                 ..good.clone()
             },
         ];

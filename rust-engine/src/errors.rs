@@ -27,6 +27,8 @@ pub enum FogError {
     InvalidEpsilon(f32),
     /// The minimum transmission is not above 0 and at most 1.
     InvalidMinTransmission(f32),
+    /// The CLAHE clip limit is below 1.
+    InvalidClipLimit(f32),
 }
 
 /// The text shown to the user.
@@ -61,6 +63,9 @@ impl fmt::Display for FogError {
                     f,
                     "minimum transmission must be above 0 and at most 1, got {t_min}"
                 )
+            }
+            Self::InvalidClipLimit(limit) => {
+                write!(f, "CLAHE clip limit must be at least 1, got {limit}")
             }
             Self::InvalidLight(light) => {
                 write!(
