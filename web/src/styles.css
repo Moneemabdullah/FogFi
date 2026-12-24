@@ -1,0 +1,55 @@
+:root {
+  --navy: #0a1628;
+  --panel: #13233c;
+  --text: #e6eefb;
+  --muted: #9fb3cf;
+  --blue: #38bdf8;
+  --green: #34d399;
+  --red: #fca5a5;
+
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--navy);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 1.5rem;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 8vw, 4rem);
+  color: var(--blue);
+}
+
+.subtitle {
+  margin: 0 0 2rem;
+  color: var(--muted);
+}
+
+.engine {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.engine.ready {
+  color: var(--green);
+}
+
+.engine.failed {
+  color: var(--red);
+}
