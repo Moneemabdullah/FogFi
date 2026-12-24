@@ -1,11 +1,14 @@
 //! FogFi engine. It knows nothing about React or the web page.
 //!
-//! Order of the steps: `dark_channel`, `atmospheric_light`, `transmission`.
+//! Start reading in `pipeline.rs`, which runs all steps in order.
 
 pub mod atmospheric_light;
 pub mod dark_channel;
 pub mod errors;
+pub mod guided_filter;
 pub mod image;
+pub mod pipeline;
+pub mod reconstruction;
 pub mod transmission;
 
 #[cfg(test)]

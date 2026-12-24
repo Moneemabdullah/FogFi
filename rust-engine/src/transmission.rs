@@ -7,11 +7,11 @@ use crate::dark_channel::window_minimum;
 use crate::errors::FogError;
 use crate::image::{Color, Plane, RgbaImage};
 
-/// Estimates the raw transmission map. It still looks blocky: the guided filter
-/// refines it in the next phase.
+/// Estimates the raw transmission map. It looks blocky, so `guided_filter` must
+/// refine it before use.
 ///
-/// `omega` is the share of the fog to remove. The usual 0.95 leaves a little fog,
-/// because distant objects look unnatural without any.
+/// `omega` is the share of the fog to remove. A value below 1 leaves a little
+/// fog, because distant objects look unnatural without any.
 pub fn estimate_transmission(
     image: RgbaImage,
     light: Color,
@@ -31,14 +31,9 @@ pub fn estimate_transmission(
 
     // Dividing by A turns the fog colour into white, so coloured fog is measured
     // correctly too.
-    let darkest = Plane {
-        values: image
-            .colors()
-            .map(|[r, g, b]| (r / light[0]).min(g / light[1]).min(b / light[2]))
-            .collect(),
-        width: image.width(),
-        height: image.height(),
-    };
+    let darkest = Plane::from_colors(image, |[r, g, b]| {
+        (r / light[0]).min(g / light[1]).min(b / light[2])
+    });
     let mut map = window_minimum(&darkest, kernel / 2);
     for value in &mut map.values {
         // Pixels brighter than the fog would give a value below 0.
