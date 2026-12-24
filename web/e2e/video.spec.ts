@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { test as base, expect, type Page } from "@playwright/test";
 import { collectErrors, expectNoSidewaysScroll, slowEngine } from "./helpers";
 
@@ -426,6 +426,37 @@ test("an encoder error is explained and nothing is left behind", async ({ page, 
   await expect(button(page, "Remove fog")).toBeVisible();
   expect(await openResources(page)).toEqual({ urls: 1, workers: 0 });
   await expect.poll(() => storedFiles(page)).toEqual([]);
+});
+
+test("a file that changed on the disk is explained and can be chosen again", async ({ page, maker }, info) => {
+  const path = info.outputPath("foggy.mp4");
+  const buffer = Buffer.from((await makeVideo(maker)).buffer);
+  await writeFile(path, buffer);
+  await page.goto("/#/video");
+  await page.locator("input[type=file]").setInputFiles(path);
+  await expect(button(page, "Remove fog")).toBeVisible();
+  await writeFile(path, Buffer.concat([buffer, Buffer.alloc(10)]));
+  await button(page, "Remove fog").click();
+  await expect(page.getByRole("alert")).toContainText("can no longer be read");
+  await expect(page.locator("input[type=file]")).toHaveValue("");
+
+  await page.locator("input[type=file]").setInputFiles(path);
+  await expect(page.getByRole("alert")).toBeHidden();
+  await start(page);
+  await expect(page.getByRole("status")).toContainText("Finished");
+});
+
+test("keyboard focus stays on the buttons", async ({ page, maker }) => {
+  await slowEngine(page, 100);
+  await page.goto("/#/video");
+  await choose(page, await makeVideo(maker, { times: even(100, 0.1) }));
+  await button(page, "Remove fog").press("Enter");
+  await expect(button(page, "Pause")).toBeFocused();
+  await expect.poll(() => processedFrames(page)).toBeGreaterThan(1);
+  await button(page, "Pause").press("Enter");
+  await expect(button(page, "Resume")).toBeFocused();
+  await button(page, "Stop").press("Enter");
+  await expect(button(page, "Process again")).toBeFocused();
 });
 
 test("an engine error is explained", async ({ page, maker }) => {

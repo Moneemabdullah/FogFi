@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { keepScreenOn } from "../keepScreenOn";
 import { useSettings } from "../settings";
 import type { Progress, SavedVideo, VideoJob, VideoPlan } from "../video/types";
 import "./VideoPage.css";
@@ -37,6 +38,8 @@ export function VideoPage() {
   const original = useRef<HTMLCanvasElement>(null);
   const enhanced = useRef<HTMLCanvasElement>(null);
   const player = useRef<HTMLVideoElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const mainButton = useRef<HTMLButtonElement>(null);
   const job = useRef<VideoJob | null>(null);
   const freeSource = useRef(() => {});
   const freeResult = useRef(() => {});
@@ -52,6 +55,9 @@ export function VideoPage() {
     freeResult.current();
   }
   useEffect(() => cleanUp, []);
+
+  const active = phase === "working" || phase === "finishing";
+  useEffect(() => (active ? keepScreenOn() : undefined), [active]);
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -78,7 +84,7 @@ export function VideoPage() {
       setPhase("ready");
     } catch (reason) {
       if (visit.current !== current) return;
-      setError(await explain(reason));
+      setError(await explain(reason, file));
       setSource(null);
       setPhase("empty");
     }
@@ -131,7 +137,9 @@ export function VideoPage() {
       }
     } catch (reason) {
       if (visit.current !== current) return;
-      setError(`${await explain(reason)} The unfinished result was discarded.`);
+      // Otherwise choosing the same file again would do nothing.
+      if (input.current) input.current.value = "";
+      setError(`${await explain(reason, file)} The unfinished result was discarded.`);
       setPhase("ready");
     } finally {
       if (visit.current === current) job.current = null;
@@ -167,6 +175,13 @@ export function VideoPage() {
   function stop() {
     job.current?.stop();
     setPhase("finishing");
+    mainButton.current?.focus(); // the Stop button disappears
+  }
+
+  function mainAction() {
+    if (phase === "working") pause();
+    else if (phase === "paused") resume();
+    else if (phase !== "finishing") void start();
   }
 
   const running = phase === "working" || phase === "paused" || phase === "finishing";
@@ -184,7 +199,7 @@ export function VideoPage() {
       <section className="panel" aria-label="Video file">
         <label className="field">
           Choose a video
-          <input type="file" accept="video/*,.mkv,.mov" onChange={choose} />
+          <input ref={input} type="file" accept="video/*,.mkv,.mov" onChange={choose} />
           <small>
             MP4 and WebM work in most browsers.
             {running && " Choosing another video ends the current one."}
@@ -216,23 +231,26 @@ export function VideoPage() {
         )}
         {plan && (
           <div className="actions">
-            {!running && (
-              <button type="button" className="primary" onClick={start}>
-                {result ? "Process again" : "Remove fog"}
-              </button>
-            )}
-            {phase === "working" && (
-              <button type="button" onClick={pause}>
-                Pause
-              </button>
-            )}
-            {phase === "paused" && (
-              <button type="button" className="primary" onClick={resume}>
-                Resume
-              </button>
-            )}
-            {running && (
-              <button type="button" onClick={stop} disabled={phase === "finishing"}>
+            {/* One button, so that keyboard focus stays on it. */}
+            <button
+              ref={mainButton}
+              type="button"
+              className="primary"
+              aria-disabled={phase === "finishing"}
+              onClick={mainAction}
+            >
+              {phase === "working"
+                ? "Pause"
+                : phase === "paused"
+                  ? "Resume"
+                  : phase === "finishing"
+                    ? "Finishing…"
+                    : result
+                      ? "Process again"
+                      : "Remove fog"}
+            </button>
+            {(phase === "working" || phase === "paused") && (
+              <button type="button" onClick={stop}>
                 Stop
               </button>
             )}
@@ -343,7 +361,12 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-async function explain(reason: unknown) {
+async function explain(reason: unknown, file: File) {
+  try {
+    await file.slice(0, 1).arrayBuffer();
+  } catch {
+    return "The video file can no longer be read. It may have been moved or changed. Choose it again.";
+  }
   try {
     return (await loadVideoCode()).explainError(reason);
   } catch {

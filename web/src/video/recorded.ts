@@ -9,6 +9,8 @@ import { FrameProcessor, outputSize } from "./frames";
 import { createStore } from "./storage";
 import { VideoError, type JobOptions, type SavedVideo, type VideoJob, type VideoPlan } from "./types";
 
+const LOAD_TIMEOUT = 15_000; // milliseconds
+
 const RECORDER_TYPES = [
   "video/webm;codecs=vp9",
   "video/webm;codecs=vp8",
@@ -32,13 +34,16 @@ async function loadVideo(url: string) {
   video.playsInline = true;
   video.preload = "auto";
   await new Promise<void>((resolve, reject) => {
-    video.onloadeddata = () => resolve();
-    video.onerror = () =>
+    const fail = () =>
       reject(
         new VideoError(
           "This browser cannot open the video. The file may be damaged or use a format that is not supported. Try an MP4 (H.264) or WebM file, or another browser.",
         ),
       );
+    video.onloadeddata = () => resolve();
+    video.onerror = fail;
+    // Some browsers report neither, and the user would wait forever.
+    setTimeout(fail, LOAD_TIMEOUT);
     video.src = url;
   });
   return video;
