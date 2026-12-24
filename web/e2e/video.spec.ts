@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test as base, expect, type Page } from "@playwright/test";
-import { collectErrors, expectNoSidewaysScroll } from "./helpers";
+import { collectErrors, expectNoSidewaysScroll, slowEngine } from "./helpers";
 
 interface TestVideo {
   width?: number;
@@ -200,17 +200,6 @@ const openResources = (page: Page) =>
     const { urls, workers } = (window as any).open_;
     return { urls: urls.size, workers: workers.size };
   });
-
-/** Makes the engine slower, so that a test has time to press buttons. */
-async function slowEngine(page: Page, milliseconds: number) {
-  await page.addInitScript((delay) => {
-    const post = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = function (this: Worker, ...args: any[]) {
-      if (args[0]?.settings) setTimeout(() => post.apply(this, args as any), delay);
-      else post.apply(this, args as any);
-    };
-  }, milliseconds);
-}
 
 const hideWebCodecs = (page: Page) =>
   page.addInitScript(() => {

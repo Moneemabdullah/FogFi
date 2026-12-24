@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { collectErrors, expectNoSidewaysScroll } from "./helpers";
+import { collectErrors, expectNoSidewaysScroll, slowEngine } from "./helpers";
 
 type Upload = { name: string; mimeType: string; buffer: Buffer };
 
@@ -250,6 +250,7 @@ test("changed settings apply to the same photo", async ({ page }) => {
 
 test("the newest photo and method win while an older one is processed", async ({ page }) => {
   const counts = await countResources(page);
+  await slowEngine(page, 1000);
   await page.goto("/#/image");
   const large = await photo(page, "large.jpg", 3000, 2400);
   const small = await photo(page, "small.jpg", 300, 200);
@@ -386,6 +387,7 @@ test("a 48 megapixel photo is scaled down and the page stays responsive", async 
   page,
 }, info) => {
   test.setTimeout(120_000);
+  await slowEngine(page, 1000);
   await page.goto("/#/image");
   const file = await photo(page, "huge.jpg", 8000, 6000);
   // Records the longest time in which the page could not react.
@@ -414,7 +416,7 @@ test("a 48 megapixel photo is scaled down and the page stays responsive", async 
     () => (window as unknown as { longestPause: number }).longestPause,
   );
   console.log(`${info.project.name}: 8 MP took ${time}, longest pause ${pause.toFixed(0)} ms`);
-  // Fog removal takes seconds. On the page's own thread it would freeze the page.
+  // Opening the photo and removing the fog on the page's own thread would take longer.
   expect(pause).toBeLessThan(1500);
 });
 
@@ -447,6 +449,7 @@ test("the size limits keep the shape of the photo", async ({ page }) => {
 
 test("workers, canvases and object URLs are freed", async ({ page }) => {
   const counts = await countResources(page);
+  await slowEngine(page, 1000);
   await page.goto("/#/image");
   await choose(page, await photo(page, "a.jpg", 300, 200));
   await done(page);
