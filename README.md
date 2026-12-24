@@ -7,13 +7,17 @@ Everything runs in the browser: a Rust engine compiled to WebAssembly does the
 image processing, so pictures never leave the user's device and nothing has to
 be installed. It uses classical image processing, not neural networks.
 
-## Status
+## Features
 
-**Phase 7 of 13 is done.** The app has its navigation, settings and a Web Worker
-that runs the engine. The image, video and camera screens come next.
+- **Image:** open a JPG, PNG or WebP, compare before and after, save as PNG
+- **Video:** clear a whole video with pause and stop, keep the sound, save as MP4 or WebM
+- **Live camera:** webcam or phone camera, with the measured speed
+- **Settings:** Fast, Balanced and Quality mode, strength, contrast and more
+- **Offline:** can be installed and works without a network connection
 
-Known limits: very dense fog can take on a blue tint and look grainy, skies can
-turn too dark, and the fog colour is less accurate if no distant haze is visible.
+Known limits: very dense fog can take on a blue tint and look grainy, skies can turn
+too dark, and the fog colour is less accurate if no distant haze is visible. It has
+not been tried on phones or in Safari yet. Do not rely on it for driving.
 
 ## Run it
 
@@ -29,6 +33,20 @@ The About page shows the version of the Rust engine if everything works.
 
 Or with Docker, without installing the tools: `docker compose up --build`, then open
 http://localhost:8080. See [docs/docker.md](docs/docker.md).
+
+The camera works only on `localhost` or over HTTPS, a rule set by browsers.
+[docs/docker.md](docs/docker.md) explains how to use it from a phone.
+
+## Documentation
+
+| Document | Content |
+|---|---|
+| [docs/setup.md](docs/setup.md) | Installing the tools |
+| [docs/algorithm.md](docs/algorithm.md) | How the fog is removed |
+| [docs/architecture.md](docs/architecture.md) | How the program is built |
+| [docs/performance.md](docs/performance.md) | Measured speed and memory |
+| [docs/testing.md](docs/testing.md) | Tests, and what is not tested |
+| [docs/docker.md](docs/docker.md) | Docker, updates and phones |
 
 ## Structure
 
@@ -46,22 +64,9 @@ flowchart LR
     V --> B[Browser]
 ```
 
-## Speed
-
-The engine has one thread and works in three modes, set on the Settings page. Fog
-changes slowly across a picture, so the faster modes estimate it on a smaller
-copy and then remove it at full size.
-
-| Mode | Fog is estimated on | Difference to Quality |
-|---|---|---|
-| Fast | at most 192 pixels | thin objects, such as twigs, can be a little lighter |
-| Balanced | at most 320 pixels | not visible on our test photos |
-| Quality | the full picture | none |
-
-The engine uses WebAssembly SIMD: one instruction calculates several numbers. It
-needs Chrome 91, Firefox 89, Safari 16.4 or newer. `rust-engine/.cargo/config.toml`
-turns it on for every build, so that hidden folder must be copied along with the
-code. A `RUSTFLAGS` environment variable would switch it off.
+The engine uses WebAssembly SIMD, which needs Chrome 91, Firefox 89, Safari 16.4 or
+newer. `rust-engine/.cargo/config.toml` turns it on for every build, so copy that hidden
+folder along with the code. A `RUSTFLAGS` environment variable would switch it off.
 
 ## Commands
 
@@ -81,3 +86,8 @@ code. A `RUSTFLAGS` environment variable would switch it off.
 
 After changing Rust code while `npm run dev` is running, run `npm run wasm` in a
 second terminal. The page then reloads.
+
+## Third-party software
+
+The app contains React (MIT) and [Mediabunny](https://mediabunny.dev) (MPL-2.0,
+unmodified), which reads and writes video files.
