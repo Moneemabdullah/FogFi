@@ -1,0 +1,6 @@
+# rustup reads this file and uses exactly this Rust version inside the project.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"] # compile for the browser instead of Linux

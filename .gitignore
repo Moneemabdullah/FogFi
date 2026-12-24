@@ -1,0 +1,25 @@
+# Rust build output
+target/
+
+# Web build output
+node_modules/
+dist/
+*.tsbuildinfo
+# Generated from rust-engine/ by `npm run wasm`
+web/src/wasm/
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Editors, OS, and local assistant files
+.idea/
+.vscode/
+.DS_Store
+.claude/
+CLAUDE.md
+
+# Private: planning workspace and the earlier desktop/mobile version
+docs/superpowers/
+_archive/
