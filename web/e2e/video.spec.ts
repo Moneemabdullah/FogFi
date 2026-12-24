@@ -430,12 +430,12 @@ test("an encoder error is explained and nothing is left behind", async ({ page, 
 
 test("a file that changed on the disk is explained and can be chosen again", async ({ page, maker }, info) => {
   const path = info.outputPath("foggy.mp4");
-  const buffer = Buffer.from((await makeVideo(maker)).buffer);
-  await writeFile(path, buffer);
+  const bytes = await makeVideo(maker);
+  await writeFile(path, bytes);
   await page.goto("/#/video");
   await page.locator("input[type=file]").setInputFiles(path);
   await expect(button(page, "Remove fog")).toBeVisible();
-  await writeFile(path, Buffer.concat([buffer, Buffer.alloc(10)]));
+  await writeFile(path, Buffer.concat([bytes, Buffer.alloc(10)]));
   await button(page, "Remove fog").click();
   await expect(page.getByRole("alert")).toContainText("can no longer be read");
   await expect(page.locator("input[type=file]")).toHaveValue("");
