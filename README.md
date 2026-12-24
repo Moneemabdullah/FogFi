@@ -9,8 +9,8 @@ be installed. It uses classical image processing, not neural networks.
 
 ## Status
 
-**Phase 5 of 13 is done.** The engine removes fog, raises contrast with CLAHE and
-can be called from JavaScript. The page does not use it yet: that comes next.
+**Phase 7 of 13 is done.** The app has its navigation, settings and a Web Worker
+that runs the engine. The image, video and camera screens come next.
 
 Known limits: very dense fog can take on a blue tint and look grainy, skies can
 turn too dark, and the fog colour is less accurate if no distant haze is visible.
@@ -25,7 +25,7 @@ npm install     # once
 npm run dev     # then open the address it prints
 ```
 
-The page should say "Rust engine 0.1.0 is running".
+The About page shows the version of the Rust engine if everything works.
 
 ## Structure
 
@@ -53,6 +53,7 @@ flowchart LR
 | View the production build | `web` | `npm run preview` |
 | Test the engine | `rust-engine` | `cargo test` |
 | Test the engine from JavaScript | `web` | `npm test` |
+| Test the screens (needs Google Chrome) | `web` | `npm run test:e2e` |
 | Run one test | `rust-engine` | `cargo test fast_version` |
 | Lint and format | `rust-engine` | `cargo clippy --all-targets` and `cargo fmt` |
 
