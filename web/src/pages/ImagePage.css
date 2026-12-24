@@ -1,0 +1,141 @@
+/* Choosing a photo */
+
+/* .panel is part of the name, or its own border in styles.css would win. */
+.panel.drop-zone {
+  justify-items: center;
+  text-align: center;
+  border: 2px dashed var(--border);
+}
+
+.panel.drop-zone.over {
+  border-color: var(--green);
+}
+
+.progress {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.progress progress {
+  width: 100%;
+}
+
+.file-name {
+  overflow-wrap: anywhere;
+}
+
+/* Before/after comparison */
+
+.compare {
+  display: grid;
+  gap: 0.5rem;
+  /* As wide as possible, but not taller than the screen and not blurry. */
+  width: min(100%, 75vh * var(--ratio), max(var(--width), 20rem));
+  margin: 0 auto;
+}
+
+.compare-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 600;
+}
+
+.compare-picture {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.compare-layer {
+  grid-area: 1 / 1;
+  /* Squares behind the picture show where it is transparent. */
+  background: repeating-conic-gradient(#fff 0 25%, #ccc 0 50%) 0 0 / 1rem 1rem;
+}
+
+.compare-layer canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The enhanced picture is on top and cut off left of the border. */
+.compare-layer + .compare-layer {
+  clip-path: inset(0 0 0 var(--split));
+}
+
+.compare-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--split);
+  width: 3px;
+  background: #fff;
+  box-shadow: 0 0 4px #000;
+  transform: translateX(-50%);
+}
+
+.compare-handle::after {
+  content: "↔";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--navy);
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #000;
+  transform: translate(-50%, -50%);
+}
+
+/*
+ * The range input is invisible, but it receives all input. It is wider than the
+ * picture by half a thumb on each side, so that the middle of the thumb is
+ * always exactly on the border.
+ */
+.compare-picture input {
+  --thumb: 2.75rem;
+  position: absolute;
+  top: 0;
+  left: calc(var(--thumb) / -2);
+  width: calc(100% + var(--thumb));
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: ew-resize;
+  /* Swiping up or down over the picture still scrolls the page. */
+  touch-action: pan-y;
+}
+
+.compare-picture input::-webkit-slider-runnable-track {
+  height: 100%;
+}
+
+.compare-picture input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: 100%;
+  background: transparent;
+}
+
+.compare-picture input::-moz-range-thumb {
+  width: var(--thumb);
+  height: 100%;
+  background: transparent;
+  border: 0;
+}
+
+/* Shown on the handle, because the input itself is wider than the picture. */
+.compare-picture input:focus-visible {
+  outline: none;
+}
+
+.compare-picture:has(input:focus-visible) .compare-handle::after {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
