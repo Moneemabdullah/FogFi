@@ -60,12 +60,12 @@ impl<'a> RgbaImage<'a> {
     }
 
     /// Groups the bytes into pixels. `new` made sure that none are left over.
-    fn pixels(&self) -> &'a [[u8; 4]] {
+    pub(crate) fn pixels(&self) -> &'a [[u8; 4]] {
         self.data.as_chunks().0
     }
 }
 
-fn to_color(&[r, g, b, _alpha]: &[u8; 4]) -> Color {
+pub(crate) fn to_color(&[r, g, b, _alpha]: &[u8; 4]) -> Color {
     [r, g, b].map(|byte| f32::from(byte) / 255.0)
 }
 
@@ -78,6 +78,15 @@ pub struct Plane {
 }
 
 impl Plane {
+    /// Builds a map by calculating one number from each pixel's colour.
+    pub(crate) fn from_colors(image: RgbaImage, f: impl Fn(Color) -> f32) -> Plane {
+        Plane {
+            values: image.colors().map(f).collect(),
+            width: image.width,
+            height: image.height,
+        }
+    }
+
     pub fn values(&self) -> &[f32] {
         &self.values
     }

@@ -13,11 +13,7 @@ pub fn dark_channel(image: RgbaImage, kernel: usize) -> Result<Plane, FogError> 
     if kernel.is_multiple_of(2) {
         return Err(FogError::InvalidKernel(kernel)); // also covers 0
     }
-    let darkest = Plane {
-        values: image.colors().map(|[r, g, b]| r.min(g).min(b)).collect(),
-        width: image.width(),
-        height: image.height(),
-    };
+    let darkest = Plane::from_colors(image, |[r, g, b]| r.min(g).min(b));
     Ok(window_minimum(&darkest, kernel / 2))
 }
 

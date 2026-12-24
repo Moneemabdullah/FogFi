@@ -21,6 +21,10 @@ pub enum FogError {
     InvalidOmega(f32),
     /// A fog colour channel is not above 0 and at most 1.
     InvalidLight(Color),
+    /// The guided filter radius is 0.
+    InvalidRadius,
+    /// The guided filter epsilon is not above 0.
+    InvalidEpsilon(f32),
 }
 
 /// The text shown to the user.
@@ -45,6 +49,10 @@ impl fmt::Display for FogError {
             }
             Self::InvalidOmega(omega) => {
                 write!(f, "omega must be from 0 to 1, got {omega}")
+            }
+            Self::InvalidRadius => write!(f, "guided filter radius must be at least 1"),
+            Self::InvalidEpsilon(epsilon) => {
+                write!(f, "guided filter epsilon must be above 0, got {epsilon}")
             }
             Self::InvalidLight(light) => {
                 write!(

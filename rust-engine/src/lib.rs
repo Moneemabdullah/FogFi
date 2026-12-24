@@ -1,10 +1,12 @@
 //! FogFi engine. It knows nothing about React or the web page.
 //!
-//! Order of the steps: `dark_channel`, `atmospheric_light`, `transmission`.
+//! Order of the steps: `dark_channel`, `atmospheric_light`, `transmission`,
+//! `guided_filter`.
 
 pub mod atmospheric_light;
 pub mod dark_channel;
 pub mod errors;
+pub mod guided_filter;
 pub mod image;
 pub mod transmission;
 
