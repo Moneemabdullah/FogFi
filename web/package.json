@@ -10,7 +10,8 @@
     "wasm": "wasm-pack build ../rust-engine --target web --release --out-dir ../web/src/wasm --no-pack",
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npm run wasm && node --test \"tests/*.test.js\""
   },
   "dependencies": {
     "react": "^19.3.1",

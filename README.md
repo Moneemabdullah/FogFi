@@ -9,8 +9,8 @@ be installed. It uses classical image processing, not neural networks.
 
 ## Status
 
-**Phase 4 of 13 is done.** The engine can remove fog from an image and raise its
-contrast with CLAHE. The page cannot use it yet: that comes in Phases 5 to 8.
+**Phase 5 of 13 is done.** The engine removes fog, raises contrast with CLAHE and
+can be called from JavaScript. The page does not use it yet: that comes next.
 
 Known limits: very dense fog can take on a blue tint and look grainy, skies can
 turn too dark, and the fog colour is less accurate if no distant haze is visible.
@@ -52,6 +52,7 @@ flowchart LR
 | Production build | `web` | `npm run build` |
 | View the production build | `web` | `npm run preview` |
 | Test the engine | `rust-engine` | `cargo test` |
+| Test the engine from JavaScript | `web` | `npm test` |
 | Run one test | `rust-engine` | `cargo test fast_version` |
 | Lint and format | `rust-engine` | `cargo clippy --all-targets` and `cargo fmt` |
 
