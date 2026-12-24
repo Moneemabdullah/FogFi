@@ -1,7 +1,7 @@
 //! Atmospheric light: the colour of the fog itself, called A in the formulas.
 
 use crate::errors::FogError;
-use crate::image::{Color, Plane, RgbaImage};
+use crate::image::{Color, Plane, RgbaImage, to_byte};
 
 /// Lowest value returned. The next step divides by A, so it must not be 0, which
 /// a completely black image would otherwise give.
@@ -18,15 +18,31 @@ pub fn atmospheric_light(image: RgbaImage, dark: &Plane) -> Result<Color, FogErr
     let dark = dark.values();
     let count = (dark.len() / 1000).max(1);
 
-    // Moves the `count` haziest pixels to the front without sorting the rest.
-    // Pixels with equal haze are ordered by position: same image, same result.
-    let mut pixels: Vec<usize> = (0..dark.len()).collect();
-    pixels.select_nth_unstable_by(count - 1, |&a, &b| {
-        dark[b].total_cmp(&dark[a]).then(a.cmp(&b))
-    });
+    // The values come from bytes, so there are only 256 different ones. Counting
+    // them shows how hazy the haziest pixels are, without sorting anything.
+    let mut histogram = [0; 256];
+    for &value in dark {
+        histogram[usize::from(to_byte(value * 255.0))] += 1;
+    }
+    let mut limit = 255;
+    let mut hazier = 0; // pixels above the limit
+    while hazier + histogram[limit] < count {
+        hazier += histogram[limit];
+        limit -= 1;
+    }
 
+    // All pixels above the limit count. Pixels exactly at the limit fill the
+    // remaining places in order of position: same image, same result.
+    let mut places = count - hazier;
     let mut sum = [0.0; 3];
-    for &index in &pixels[..count] {
+    for (index, &value) in dark.iter().enumerate() {
+        let level = usize::from(to_byte(value * 255.0));
+        if level < limit || (level == limit && places == 0) {
+            continue;
+        }
+        if level == limit {
+            places -= 1;
+        }
         let color = image.color(index);
         for channel in 0..3 {
             sum[channel] += color[channel];
@@ -70,6 +86,17 @@ mod tests {
         data[..12].copy_from_slice(&[100, 100, 100, 255, 200, 200, 200, 255, 50, 50, 50, 255]);
         let light = light_of(&data, 50, 40, 1);
         assert!((light[0] - 150.0 / 255.0).abs() < 1e-5, "{light:?}");
+    }
+
+    /// Without a fixed rule, the colour could jump between equally hazy places.
+    #[test]
+    fn equally_hazy_pixels_count_in_order_of_position() {
+        // All 2000 pixels have the dark channel 100. The first two are redder.
+        let mut data = solid(50, 40, [100, 100, 100]);
+        data[0] = 180;
+        data[4] = 220;
+        let light = light_of(&data, 50, 40, 1);
+        assert!((light[0] - 200.0 / 255.0).abs() < 1e-5, "{light:?}");
     }
 
     #[test]

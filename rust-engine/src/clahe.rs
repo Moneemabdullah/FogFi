@@ -10,8 +10,10 @@
 //! 4. For each pixel, blend the curves of the nearest four tiles. Otherwise the
 //!    borders between tiles would be visible.
 
+use std::array;
+
 use crate::errors::FogError;
-use crate::image::{RgbaImage, brightness, to_color};
+use crate::image::{Blend, RgbaImage, brightness, mix, to_byte};
 
 /// Number of tiles in each direction.
 const TILES: usize = 8;
@@ -29,7 +31,7 @@ pub fn clahe(image: RgbaImage, clip_limit: f32) -> Result<Vec<u8>, FogError> {
     let (width, height) = (image.width(), image.height());
     let levels: Vec<u8> = image
         .colors()
-        .map(|color| (brightness(color) * 255.0).round() as u8)
+        .map(|color| to_byte(brightness(color) * 255.0))
         .collect();
 
     // Very small images get fewer tiles, so that every tile has pixels.
@@ -50,30 +52,42 @@ pub fn clahe(image: RgbaImage, clip_limit: f32) -> Result<Vec<u8>, FogError> {
     }
 
     // The same for every row, so it is calculated only once.
-    let blends_x: Vec<Blend> = (0..width).map(|x| blend(x, width, tiles_x)).collect();
+    let blends_x: Vec<Blend> = (0..width).map(|x| Blend::new(x, width, tiles_x)).collect();
 
-    let mut out = Vec::with_capacity(levels.len() * 4);
-    for (i, (pixel, &level)) in image.pixels().iter().zip(&levels).enumerate() {
-        let across = &blends_x[i % width];
-        let down = blend(i / width, height, tiles_y);
-        let new_level =
-            |tile_x: usize, tile_y: usize| curves[tile_y * tiles_x + tile_x][usize::from(level)];
-        let top = mix(
-            new_level(across.first, down.first),
-            new_level(across.second, down.first),
-            across.amount,
-        );
-        let bottom = mix(
-            new_level(across.first, down.second),
-            new_level(across.second, down.second),
-            across.amount,
-        );
-        // Adding the same change to red, green and blue preserves the colour.
-        let change = mix(top, bottom, down.amount) - f32::from(level);
-        for channel in to_color(pixel) {
-            out.push((channel * 255.0 + change).round() as u8);
+    let mut out = vec![0; levels.len() * 4];
+    // The curves of one row of pixels, already blended between the tiles above
+    // and below. Only the blend between left and right is left for each pixel.
+    let mut row_curves = vec![[0.0; 256]; tiles_x];
+    let mut changes = vec![0.0; width];
+    for (y, ((out, pixels), levels)) in out
+        .chunks_exact_mut(width * 4)
+        .zip(image.rows(0..height))
+        .zip(levels.chunks_exact(width))
+        .enumerate()
+    {
+        let down = Blend::new(y, height, tiles_y);
+        for (x, curve) in row_curves.iter_mut().enumerate() {
+            let above = &curves[down.first * tiles_x + x];
+            let below = &curves[down.second * tiles_x + x];
+            for level in 0..256 {
+                curve[level] = mix(above[level], below[level], down.amount);
+            }
         }
-        out.push(pixel[3]);
+        for ((change, &level), across) in changes.iter_mut().zip(levels).zip(&blends_x) {
+            let new_level = mix(
+                row_curves[across.first][usize::from(level)],
+                row_curves[across.second][usize::from(level)],
+                across.amount,
+            );
+            *change = new_level - f32::from(level);
+        }
+        // A loop of its own, because the compiler can turn it into SIMD steps. The
+        // table lookups above cannot be done that way.
+        for ((out, pixel), &change) in out.as_chunks_mut().0.iter_mut().zip(pixels).zip(&changes) {
+            // Adding the same change to red, green and blue preserves the colour.
+            let changes = [change, change, change, 0.0]; // alpha stays
+            *out = array::from_fn::<u8, 4, _>(|i| to_byte(f32::from(pixel[i]) + changes[i]));
+        }
     }
     Ok(out)
 }
@@ -99,30 +113,6 @@ fn contrast_curve(histogram: &[u32; 256], clip_limit: f32) -> Curve {
         darker += count;
     }
     curve
-}
-
-/// The two tiles whose centres lie around a position, and how far the position
-/// is from the first to the second (0 to 1).
-struct Blend {
-    first: usize,
-    second: usize,
-    amount: f32,
-}
-
-fn blend(position: usize, length: usize, tiles: usize) -> Blend {
-    let in_tiles = (position as f32 + 0.5) * tiles as f32 / length as f32 - 0.5;
-    // Pixels beyond the outermost tile centres use only the outermost tile.
-    let in_tiles = in_tiles.clamp(0.0, (tiles - 1) as f32);
-    let first = in_tiles as usize; // rounds down
-    Blend {
-        first,
-        second: (first + 1).min(tiles - 1),
-        amount: in_tiles - first as f32,
-    }
-}
-
-fn mix(a: f32, b: f32, amount: f32) -> f32 {
-    a + (b - a) * amount
 }
 
 #[cfg(test)]

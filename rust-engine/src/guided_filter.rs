@@ -9,18 +9,27 @@
 //! - Where the guide is flat, `a` is near 0 and the output is simply the average.
 
 use crate::errors::FogError;
-use crate::image::Plane;
+use crate::image::{Blend, Plane, mix};
 
-/// Smooths `input` along the edges of `guide`.
+/// The averaged maps `a` and `b`. They change slowly from pixel to pixel, so they
+/// can be calculated on a small image and enlarged. Only the guide, which holds
+/// the edges, needs full size ("Fast Guided Filter", He and Sun, 2015).
+#[derive(Debug, PartialEq)]
+pub struct Coefficients {
+    a: Plane,
+    b: Plane,
+}
+
+/// Prepares smoothing `input` along the edges of `guide`.
 ///
 /// `radius` is how far the window reaches to each side. `epsilon` decides what
 /// counts as an edge: higher values smooth more.
-pub fn guided_filter(
+pub fn coefficients(
     guide: &Plane,
     input: &Plane,
     radius: usize,
     epsilon: f32,
-) -> Result<Plane, FogError> {
+) -> Result<Coefficients, FogError> {
     if (guide.width, guide.height) != (input.width, input.height) {
         return Err(FogError::SizeMismatch);
     }
@@ -50,12 +59,43 @@ pub fn guided_filter(
     }
 
     // Each pixel lies in many windows, so their a and b are averaged.
-    let mut out = window_mean(&a, radius);
-    let b = window_mean(&b, radius);
-    for ((value, guide), b) in out.values.iter_mut().zip(&guide.values).zip(&b.values) {
-        *value = *value * guide + b;
+    Ok(Coefficients {
+        a: window_mean(&a, radius),
+        b: window_mean(&b, radius),
+    })
+}
+
+impl Coefficients {
+    /// Calculates the smoothed map for a guide of any size.
+    pub fn apply(&self, guide: &Plane) -> Plane {
+        let (width, height) = (guide.width, guide.height);
+        let mut out = guide.clone();
+        // The same for every row, so it is calculated only once.
+        let blends_x: Vec<Blend> = (0..width)
+            .map(|x| Blend::new(x, width, self.a.width))
+            .collect();
+        let mut row_a = vec![0.0; self.a.width];
+        let mut row_b = vec![0.0; self.a.width];
+        for (y, out) in out.values.chunks_exact_mut(width).enumerate() {
+            let down = Blend::new(y, height, self.a.height);
+            blend_rows(&self.a, &down, &mut row_a);
+            blend_rows(&self.b, &down, &mut row_b);
+            for (value, across) in out.iter_mut().zip(&blends_x) {
+                let a = mix(row_a[across.first], row_a[across.second], across.amount);
+                let b = mix(row_b[across.first], row_b[across.second], across.amount);
+                *value = a * *value + b;
+            }
+        }
+        out
     }
-    Ok(out)
+}
+
+/// Mixes two rows of a map.
+fn blend_rows(plane: &Plane, down: &Blend, out: &mut [f32]) {
+    let (above, below) = (plane.row(down.first), plane.row(down.second));
+    for ((out, above), below) in out.iter_mut().zip(above).zip(below) {
+        *out = mix(*above, *below, down.amount);
+    }
 }
 
 fn multiply(a: &Plane, b: &Plane) -> Plane {
@@ -69,45 +109,59 @@ fn multiply(a: &Plane, b: &Plane) -> Plane {
 /// Average over a square window: along rows first, then along columns. At the
 /// image border only the pixels that exist are counted.
 fn window_mean(plane: &Plane, radius: usize) -> Plane {
-    let rows = mean_along_rows(plane, radius);
-    mean_along_rows(&rows.transposed(), radius).transposed()
+    let rows = mean_along_columns(&plane.transposed(), radius).transposed();
+    mean_along_columns(&rows, radius)
 }
 
-fn mean_along_rows(plane: &Plane, radius: usize) -> Plane {
-    let mut out = plane.clone();
-    for (row, out) in plane
-        .values
-        .chunks_exact(plane.width)
-        .zip(out.values.chunks_exact_mut(plane.width))
-    {
-        sliding_mean(row, radius, out);
+/// Keeps a running sum for each column: adds the row that enters the window and
+/// subtracts the one that leaves, so the cost does not grow with the window size.
+fn mean_along_columns(plane: &Plane, radius: usize) -> Plane {
+    let height = plane.height;
+    let radius = radius.min(height);
+    // f64 keeps tiny rounding errors from adding up along the column.
+    let mut sums = vec![0.0f64; plane.width];
+    let add = |sums: &mut [f64], y| {
+        for (sum, &value) in sums.iter_mut().zip(plane.row(y)) {
+            *sum += f64::from(value);
+        }
+    };
+    for y in 0..radius {
+        add(&mut sums, y);
     }
-    out
-}
-
-/// Keeps a running sum: adds the value that enters the window and subtracts the
-/// one that leaves, so the cost does not grow with the window size.
-fn sliding_mean(row: &[f32], radius: usize, out: &mut [f32]) {
-    let len = row.len();
-    let radius = radius.min(len);
-    // f64 keeps tiny rounding errors from adding up along the row.
-    let mut sum: f64 = row[..radius].iter().map(|&v| f64::from(v)).sum();
-    for (i, value) in out.iter_mut().enumerate() {
-        if i + radius < len {
-            sum += f64::from(row[i + radius]);
+    let mut out = Vec::with_capacity(plane.values.len());
+    for y in 0..height {
+        if y + radius < height {
+            add(&mut sums, y + radius);
         }
-        if i > radius {
-            sum -= f64::from(row[i - radius - 1]);
+        if y > radius {
+            for (sum, &value) in sums.iter_mut().zip(plane.row(y - radius - 1)) {
+                *sum -= f64::from(value);
+            }
         }
-        let first = i.saturating_sub(radius);
-        let last = (i + radius).min(len - 1);
-        *value = (sum / (last - first + 1) as f64) as f32;
+        let first = y.saturating_sub(radius);
+        let last = (y + radius).min(height - 1);
+        let share = 1.0 / (last - first + 1) as f64;
+        out.extend(sums.iter().map(|sum| (sum * share) as f32));
+    }
+    Plane {
+        values: out,
+        ..*plane
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The filter at one size, without a smaller copy.
+    fn guided_filter(
+        guide: &Plane,
+        input: &Plane,
+        radius: usize,
+        epsilon: f32,
+    ) -> Result<Plane, FogError> {
+        Ok(coefficients(guide, input, radius, epsilon)?.apply(guide))
+    }
 
     fn plane(width: usize, height: usize, f: impl Fn(usize, usize) -> f32) -> Plane {
         Plane {
@@ -159,6 +213,19 @@ mod tests {
         let flat = plane(20, 20, |_, _| 0.5);
         let out = guided_filter(&flat, &checkerboard, 4, 1e-3).unwrap();
         assert!((out.values[10 * 20 + 10] - 0.5).abs() < 0.02);
+    }
+
+    /// a and b come from a guide of a quarter of the size, the edge from the large
+    /// guide. It must stay sharp and must not move.
+    #[test]
+    fn a_larger_guide_keeps_its_sharp_edge() {
+        let small = plane(20, 20, |x, _| if x < 10 { 0.2 } else { 0.8 });
+        let large = plane(80, 80, |x, _| if x < 40 { 0.2 } else { 0.8 });
+        let out = coefficients(&small, &small, 4, 1e-4).unwrap().apply(&large);
+        assert_eq!((out.width, out.height), (80, 80));
+        for (value, expected) in out.values.iter().zip(&large.values) {
+            assert!((value - expected).abs() < 0.03, "{value} != {expected}");
+        }
     }
 
     /// The reason this filter exists: the raw map's edge lies a few pixels away

@@ -4,8 +4,8 @@ use crate::atmospheric_light::atmospheric_light;
 use crate::clahe::clahe;
 use crate::dark_channel::dark_channel;
 use crate::errors::FogError;
-use crate::guided_filter::guided_filter;
-use crate::image::{Plane, RgbaImage, brightness};
+use crate::guided_filter::{Coefficients, coefficients};
+use crate::image::{Color, Plane, RgbaImage, brightness, mix, scaled};
 use crate::reconstruction::reconstruct;
 use crate::transmission::estimate_transmission;
 
@@ -28,6 +28,9 @@ pub struct FogParams {
     /// `Some(limit)` raises contrast with CLAHE at the end, limit at least 1.
     /// `None` skips CLAHE.
     pub clahe_clip: Option<f32>,
+    /// Longest side, in pixels, of the smaller copy on which the fog is estimated.
+    /// Smaller is faster and less precise. 0 estimates at full size.
+    pub estimation_side: usize,
 }
 
 impl Default for FogParams {
@@ -39,24 +42,105 @@ impl Default for FogParams {
             guided_radius: 60,
             guided_epsilon: 0.001,
             clahe_clip: Some(2.0),
+            estimation_side: 0,
         }
     }
 }
+
+/// How far the fog colour moves towards the estimate of each new video frame.
+/// Smaller values flicker less, larger ones follow a change of scene faster.
+const LIGHT_STEP: f32 = 0.15;
 
 /// Removes fog from an image and returns RGBA bytes of the same size.
 ///
 /// Each `?` means: if this step failed, stop and return its error.
 pub fn remove_fog(image: RgbaImage, params: &FogParams) -> Result<Vec<u8>, FogError> {
-    let dark = dark_channel(image, params.dark_kernel)?;
-    let light = atmospheric_light(image, &dark)?;
-    let raw = estimate_transmission(image, light, params.omega, params.dark_kernel)?;
-    let transmission = guided_filter(
-        &Plane::from_colors(image, brightness),
-        &raw,
-        params.guided_radius,
-        params.guided_epsilon,
-    )?;
-    let clear = reconstruct(image, light, &transmission, params.t_min)?;
+    let estimate = estimate_fog(image, params, None)?;
+    apply(image, params, &estimate)
+}
+
+/// Removes fog from the frames of one video.
+///
+/// The estimated fog colour differs a little from frame to frame, which would be
+/// visible as flicker. This object remembers the colour and changes it slowly.
+#[derive(Debug, Default)]
+pub struct VideoFogRemover {
+    light: Option<Color>,
+}
+
+impl VideoFogRemover {
+    /// Removes fog from the next frame.
+    pub fn process(&mut self, frame: RgbaImage, params: &FogParams) -> Result<Vec<u8>, FogError> {
+        let estimate = estimate_fog(frame, params, self.light)?;
+        let result = apply(frame, params, &estimate)?;
+        self.light = Some(estimate.light);
+        Ok(result)
+    }
+
+    /// Forgets the earlier frames. Needed before another video starts.
+    pub fn reset(&mut self) {
+        self.light = None;
+    }
+}
+
+/// What the first steps find out about the fog.
+struct FogEstimate {
+    light: Color,
+    transmission: Coefficients,
+}
+
+/// Fog changes slowly across an image, so a smaller copy is enough to estimate it.
+fn estimate_fog(
+    image: RgbaImage,
+    params: &FogParams,
+    previous_light: Option<Color>,
+) -> Result<FogEstimate, FogError> {
+    // Checked here because the scaled values below would always be valid.
+    if params.dark_kernel.is_multiple_of(2) {
+        return Err(FogError::InvalidKernel(params.dark_kernel));
+    }
+    if params.guided_radius == 0 {
+        return Err(FogError::InvalidRadius);
+    }
+
+    let copies = image.shrunk(params.estimation_side);
+    let (small, darkest) = match &copies {
+        Some(copies) => (copies.average(), copies.darkest()),
+        None => (image, image),
+    };
+    // The windows are given in pixels of the full image, so they shrink with it.
+    let scaled = |length| {
+        let [new, old] = [small, image].map(|image| image.width().max(image.height()));
+        scaled(length, new, old)
+    };
+    let kernel = 2 * scaled(params.dark_kernel / 2) + 1;
+    let radius = scaled(params.guided_radius).max(1);
+
+    let dark = dark_channel(darkest, kernel)?;
+    let mut light = atmospheric_light(small, &dark)?;
+    if let Some(previous) = previous_light {
+        for channel in 0..3 {
+            light[channel] = mix(previous[channel], light[channel], LIGHT_STEP);
+        }
+    }
+    let raw = estimate_transmission(darkest, light, params.omega, kernel)?;
+    let guide = Plane::from_colors(small, brightness);
+    let transmission = coefficients(&guide, &raw, radius, params.guided_epsilon)?;
+    Ok(FogEstimate {
+        light,
+        transmission,
+    })
+}
+
+/// Removes the estimated fog at full size.
+fn apply(
+    image: RgbaImage,
+    params: &FogParams,
+    estimate: &FogEstimate,
+) -> Result<Vec<u8>, FogError> {
+    let guide = Plane::from_colors(image, brightness);
+    let transmission = estimate.transmission.apply(&guide);
+    let clear = reconstruct(image, estimate.light, &transmission, params.t_min)?;
 
     match params.clahe_clip {
         Some(limit) => clahe(
@@ -175,15 +259,147 @@ mod tests {
             for value in [0, 128, 255] {
                 let data = solid(width, height, [value; 3]);
                 let image = RgbaImage::new(&data, width, height).unwrap();
-                let result = remove_fog(image, &FogParams::default()).unwrap();
-                assert_eq!(result.len(), data.len());
+                for estimation_side in [0, 1, 2, 3, 39, 40, usize::MAX] {
+                    let params = FogParams {
+                        estimation_side,
+                        ..FogParams::default()
+                    };
+                    let result = remove_fog(image, &params).unwrap();
+                    assert_eq!(result.len(), data.len());
+                }
             }
         }
     }
 
+    /// Fog that is thickest at the top.
+    fn foggy_scene() -> Vec<u8> {
+        add_fog(&scene(WIDTH, HEIGHT), WIDTH, [0.85, 0.87, 0.9], |_, y| {
+            0.95 * y as f32 / HEIGHT as f32
+        })
+    }
+
+    #[test]
+    fn estimating_on_a_smaller_copy_gives_nearly_the_same_result() {
+        let foggy = foggy_scene();
+        let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
+        let with_side = |estimation_side| {
+            let params = FogParams {
+                estimation_side,
+                ..small_params()
+            };
+            remove_fog(image, &params).unwrap()
+        };
+        let full = with_side(0);
+        let change = mse(&full, &foggy);
+        for (side, limit) in [(120, 0.002), (80, 0.002), (40, 0.02)] {
+            let difference = mse(&with_side(side), &full);
+            println!("side {side}: {difference:.1} of {change:.1}");
+            assert!(difference > 0.0, "side {side} was ignored");
+            assert!(difference < change * limit, "side {side}: {difference:.1}");
+        }
+        // Not smaller than the image, so there is nothing to shrink.
+        assert_eq!(with_side(WIDTH), full);
+    }
+
+    /// Single dark pixels tell the dark channel that there is little fog. They must
+    /// not get lost in the smaller copy.
+    #[test]
+    fn a_smaller_copy_keeps_small_dark_spots() {
+        let mut data = solid(WIDTH, HEIGHT, [200; 3]);
+        for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            if (i % WIDTH).is_multiple_of(6) && (i / WIDTH).is_multiple_of(6) {
+                *pixel = [40, 40, 40, 255];
+            }
+        }
+        let image = RgbaImage::new(&data, WIDTH, HEIGHT).unwrap();
+        let mean = |estimation_side| {
+            let params = FogParams {
+                estimation_side,
+                ..small_params()
+            };
+            let result = remove_fog(image, &params).unwrap();
+            result.iter().map(|&v| f32::from(v)).sum::<f32>() / result.len() as f32
+        };
+        let (full, small) = (mean(0), mean(WIDTH / 4));
+        assert!((full - small).abs() < 3.0, "{full} and {small}");
+    }
+
+    #[test]
+    fn the_smallest_windows_work_on_a_smaller_copy() {
+        let foggy = foggy_scene();
+        let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
+        let params = FogParams {
+            dark_kernel: 1,
+            guided_radius: 1,
+            estimation_side: 20,
+            ..small_params()
+        };
+        assert_eq!(remove_fog(image, &params).unwrap().len(), foggy.len());
+    }
+
+    fn solid_frame(remover: &mut VideoFogRemover, value: u8) -> f32 {
+        let data = solid(30, 20, [value; 3]);
+        let frame = RgbaImage::new(&data, 30, 20).unwrap();
+        remover.process(frame, &small_params()).unwrap();
+        remover.light.unwrap()[0]
+    }
+
+    #[test]
+    fn video_moves_the_fog_colour_slowly_until_reset() {
+        let (bright, dim) = (230.0 / 255.0, 130.0 / 255.0);
+        let mut remover = VideoFogRemover::default();
+        let first = solid_frame(&mut remover, 230);
+        assert!((first - bright).abs() < 1e-5, "{first}");
+
+        let second = solid_frame(&mut remover, 130);
+        let expected = bright + (dim - bright) * LIGHT_STEP;
+        assert!((second - expected).abs() < 1e-5, "{second}");
+
+        // It must still arrive at the new colour.
+        for _ in 0..60 {
+            solid_frame(&mut remover, 130);
+        }
+        let last = remover.light.unwrap()[0];
+        assert!((last - dim).abs() < 1e-3, "{last}");
+
+        remover.reset();
+        let after_reset = solid_frame(&mut remover, 230);
+        assert!((after_reset - bright).abs() < 1e-5, "{after_reset}");
+    }
+
+    #[test]
+    fn the_first_video_frame_equals_a_single_image() {
+        let foggy = foggy_scene();
+        let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
+        let single = remove_fog(image, &small_params()).unwrap();
+        let mut remover = VideoFogRemover::default();
+        assert_eq!(remover.process(image, &small_params()).unwrap(), single);
+
+        // After another scene the result differs, and a reset makes it equal again.
+        solid_frame(&mut remover, 90);
+        assert_ne!(remover.process(image, &small_params()).unwrap(), single);
+        remover.reset();
+        assert_eq!(remover.process(image, &small_params()).unwrap(), single);
+    }
+
+    #[test]
+    fn a_failed_frame_does_not_change_the_fog_colour() {
+        let mut remover = VideoFogRemover::default();
+        let before = solid_frame(&mut remover, 230);
+        let data = solid(30, 20, [90; 3]);
+        let frame = RgbaImage::new(&data, 30, 20).unwrap();
+        let bad = FogParams {
+            t_min: 0.0, // only noticed in the last step
+            ..small_params()
+        };
+        assert!(remover.process(frame, &bad).is_err());
+        assert_eq!(remover.light.unwrap()[0], before);
+    }
+
     #[test]
     fn every_invalid_setting_is_reported() {
-        let image = RgbaImage::new(&[0; 4], 1, 1).unwrap();
+        let data = solid(40, 30, [90; 3]);
+        let image = RgbaImage::new(&data, 40, 30).unwrap();
         let good = FogParams::default();
         let bad = [
             FogParams {
@@ -213,7 +429,14 @@ mod tests {
         ];
         assert!(remove_fog(image, &good).is_ok());
         for params in bad {
-            assert!(remove_fog(image, &params).is_err(), "{params:?}");
+            // Scaling the windows for a smaller copy must not hide a wrong value.
+            for estimation_side in [0, 10] {
+                let params = FogParams {
+                    estimation_side,
+                    ..params.clone()
+                };
+                assert!(remove_fog(image, &params).is_err(), "{params:?}");
+            }
         }
     }
 }

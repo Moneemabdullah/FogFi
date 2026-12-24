@@ -20,66 +20,69 @@ pub fn dark_channel(image: RgbaImage, kernel: usize) -> Result<Plane, FogError> 
 /// Minimum over a square window reaching `radius` pixels to each side. The
 /// minimum of a square is the minimum along rows, then along columns.
 pub(crate) fn window_minimum(plane: &Plane, radius: usize) -> Plane {
-    let rows = minimum_along_rows(plane, radius);
-    minimum_along_rows(&rows.transposed(), radius).transposed()
+    let rows = minimum_along_columns(&plane.transposed(), radius).transposed();
+    minimum_along_columns(&rows, radius)
 }
 
-fn minimum_along_rows(plane: &Plane, radius: usize) -> Plane {
-    let mut out = plane.clone();
-    // Reused for every row, so memory is not requested again and again.
-    let mut from_start = vec![0.0; plane.width];
-    let mut to_end = vec![0.0; plane.width];
-    for (row, out) in plane
-        .values
-        .chunks_exact(plane.width)
-        .zip(out.values.chunks_exact_mut(plane.width))
-    {
-        sliding_minimum(row, radius, out, &mut from_start, &mut to_end);
-    }
-    out
-}
-
-/// Van Herk's method. The row is cut into blocks as long as the window. Any
+/// Van Herk's method. The column is cut into blocks as long as the window. Any
 /// window is then the end of one block plus the start of the next, and both
 /// minimums are already known. The cost does not grow with the window size.
-fn sliding_minimum(
-    row: &[f32],
-    radius: usize,
-    out: &mut [f32],
-    from_start: &mut [f32], // minimum from the start of the block up to i
-    to_end: &mut [f32],     // minimum from i up to the end of the block
-) {
-    let last_index = row.len() - 1;
-    // Beyond the row's length a larger radius changes nothing.
-    let radius = radius.min(last_index);
+///
+/// All columns are handled together, one row after the other. The computer can
+/// then compare four neighbours with one instruction.
+fn minimum_along_columns(plane: &Plane, radius: usize) -> Plane {
+    let width = plane.width;
+    let last_row = plane.height - 1;
+    // Beyond the column's length a larger radius changes nothing.
+    let radius = radius.min(last_row);
     let window = 2 * radius + 1;
 
-    from_start.copy_from_slice(row);
-    to_end.copy_from_slice(row);
-    for i in 1..row.len() {
-        if !i.is_multiple_of(window) {
-            from_start[i] = from_start[i].min(from_start[i - 1]);
+    let mut from_start = plane.clone(); // minimum from the start of the block up to y
+    let mut to_end = plane.clone(); // minimum from y up to the end of the block
+    for y in 1..=last_row {
+        if !y.is_multiple_of(window) {
+            let (above, row) = from_start.values.split_at_mut(y * width);
+            lower_to(row, &above[(y - 1) * width..]);
         }
     }
-    for i in (0..last_index).rev() {
-        if !(i + 1).is_multiple_of(window) {
-            to_end[i] = to_end[i].min(to_end[i + 1]);
+    for y in (0..last_row).rev() {
+        if !(y + 1).is_multiple_of(window) {
+            let (row, below) = to_end.values.split_at_mut((y + 1) * width);
+            lower_to(&mut row[y * width..], below);
         }
     }
 
-    for (i, value) in out.iter_mut().enumerate() {
-        let first = i.saturating_sub(radius); // stops at 0 instead of failing
-        let last = (i + radius).min(last_index);
-        *value = if first / window != last / window {
-            to_end[first].min(from_start[last])
+    let mut out = Vec::with_capacity(plane.values.len());
+    for y in 0..=last_row {
+        let first = y.saturating_sub(radius); // stops at 0 instead of failing
+        let last = (y + radius).min(last_row);
+        if first / window != last / window {
+            let pairs = to_end.row(first).iter().zip(from_start.row(last));
+            out.extend(pairs.map(|(&a, &b)| smaller(a, b)));
         } else if first.is_multiple_of(window) {
-            // Whole block, or a window cut off by the left border.
-            from_start[last]
+            // Whole block, or a window cut off by the upper border.
+            out.extend_from_slice(from_start.row(last));
         } else {
-            // A window cut off by the right border.
-            to_end[first]
-        };
+            // A window cut off by the lower border.
+            out.extend_from_slice(to_end.row(first));
+        }
     }
+    Plane {
+        values: out,
+        ..*plane
+    }
+}
+
+/// Replaces every value by the one from `other` if that is smaller.
+fn lower_to(row: &mut [f32], other: &[f32]) {
+    for (value, &other) in row.iter_mut().zip(other) {
+        *value = smaller(*value, other);
+    }
+}
+
+/// Faster than `f32::min`, which also has to handle NaN ("not a number").
+fn smaller(a: f32, b: f32) -> f32 {
+    if a < b { a } else { b }
 }
 
 #[cfg(test)]
