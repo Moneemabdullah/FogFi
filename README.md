@@ -27,6 +27,9 @@ npm run dev     # then open the address it prints
 
 The About page shows the version of the Rust engine if everything works.
 
+Or with Docker, without installing the tools: `docker compose up --build`, then open
+http://localhost:8080. See [docs/docker.md](docs/docker.md).
+
 ## Structure
 
 | Folder | Content |
@@ -55,6 +58,7 @@ flowchart LR
 | Test the engine from JavaScript | `web` | `npm test` |
 | Test the screens (needs Google Chrome) | `web` | `npm run test:e2e` |
 | Run one test | `rust-engine` | `cargo test fast_version` |
+| Run the tests in Docker | project folder | `docker compose run --rm --build test` |
 | Lint and format | `rust-engine` | `cargo clippy --all-targets` and `cargo fmt` |
 
 After changing Rust code while `npm run dev` is running, run `npm run wasm` in a
