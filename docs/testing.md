@@ -9,7 +9,20 @@
 | One screen only | `web` | `npx playwright test camera` |
 | Speed | `web` | `npm run bench` |
 
-GitHub runs all of these except the speed test for every pull request.
+GitHub runs all of these except the speed test for every pull request. The Actions tab
+shows the jobs as a graph:
+
+```mermaid
+flowchart LR
+    E[Rust engine] --> C[check]
+    A[WebAssembly] --> W[Website] --> C
+    A --> P["Screens (phone)"] --> C
+    A --> T["Screens (tablet)"] --> C
+    A --> D["Screens (desktop)"] --> C
+    A --> O["Screens (offline)"] --> C
+```
+
+Changes reach `main` only through a pull request whose `check` job has passed.
 
 ## What is tested
 

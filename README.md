@@ -1,5 +1,7 @@
 # FogFi
 
+[![CI](https://github.com/Moneemabdullah/FogFi/actions/workflows/ci.yml/badge.svg)](https://github.com/Moneemabdullah/FogFi/actions/workflows/ci.yml)
+
 **Real-Time Fog Removal System.** A lightweight web app that removes fog, haze
 and mist from images, videos and the live camera.
 
@@ -64,8 +66,8 @@ flowchart LR
     V --> B[Browser]
 ```
 
-The engine uses WebAssembly SIMD, which needs Chrome 91, Firefox 89, Safari 16.4 or
-newer. `rust-engine/.cargo/config.toml` turns it on for every build, so copy that hidden
+The app needs Chrome 111, Firefox 114, Safari 16.4 or newer. The engine uses
+WebAssembly SIMD. `rust-engine/.cargo/config.toml` turns it on for every build, so copy that hidden
 folder along with the code. A `RUSTFLAGS` environment variable would switch it off.
 
 ## Commands
