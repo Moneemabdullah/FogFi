@@ -1,0 +1,37 @@
+services:
+  # docker compose up --build
+  web:
+    build:
+      context: .
+      target: web
+    image: fogfi-web
+    ports:
+      # Only this computer can connect. FOGFI_PORT=9000 chooses another port.
+      - "127.0.0.1:${FOGFI_PORT:-8080}:8080"
+    restart: unless-stopped
+    # The server only reads files, so it gets no other rights.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+  # docker compose run --rm --build test
+  test:
+    profiles: [test] # not started by `docker compose up`
+    build:
+      context: .
+      target: test
+    image: fogfi-test
+    volumes:
+      # Keep compiled code and downloaded tools, so that the next run is faster.
+      - test-target:/app/rust-engine/target
+      - test-tools:/root/.cache
+      - test-registry:/usr/local/cargo/registry
+
+volumes:
+  test-target:
+  test-tools:
+  test-registry:
