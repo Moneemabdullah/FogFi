@@ -24,6 +24,14 @@ test("every page opens from the menu, fits the screen and has no errors", async 
   expect(errors).toEqual([]);
 });
 
+test("every tool opens from the home page", async ({ page }) => {
+  for (const title of ["Image", "Video", "Live Camera"]) {
+    await page.goto("/#/");
+    await page.getByRole("region", { name: "Tools" }).getByRole("link", { name: title }).click();
+    await expect(page).toHaveTitle(`${title} · FogFi`);
+  }
+});
+
 test("the Back button returns to the previous page", async ({ page }) => {
   await page.goto("/#/settings");
   await page.getByRole("link", { name: "About" }).click();
@@ -69,7 +77,7 @@ test("damaged saved settings do not break the app", async ({ page }) => {
   }
 });
 
-// Uses the worker through the real module, because no screen needs it yet.
+// Uses the worker through the real module, to reach cases that no screen can cause.
 test("the worker removes fog, reports errors and can be closed", async ({ page }) => {
   await page.goto("/");
   const result = await page.evaluate(async () => {
