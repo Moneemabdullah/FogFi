@@ -1,4 +1,15 @@
 //! FogFi engine. It knows nothing about React or the web page.
+//!
+//! Order of the steps: `dark_channel`, `atmospheric_light`, `transmission`.
+
+pub mod atmospheric_light;
+pub mod dark_channel;
+pub mod errors;
+pub mod image;
+pub mod transmission;
+
+#[cfg(test)]
+mod test_images;
 
 use wasm_bindgen::prelude::*;
 
