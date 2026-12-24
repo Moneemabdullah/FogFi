@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import { About } from "./pages/About";
 import { CameraPage } from "./pages/CameraPage";
 import { Home } from "./pages/Home";
+import { ImagePage } from "./pages/ImagePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SettingsContext, loadSettings, saveSettings, type Settings } from "./settings";
 
 /** The address after # selects the page, so links and the Back button work. */
 const PAGES: { path: string; title: string; page: ComponentType }[] = [
   { path: "", title: "Home", page: Home },
+  { path: "image", title: "Image", page: ImagePage },
   { path: "camera", title: "Live Camera", page: CameraPage },
   { path: "settings", title: "Settings", page: SettingsPage },
   { path: "about", title: "About", page: About },
