@@ -1,0 +1,18 @@
+[package]
+name = "fogfi-engine"
+version = "0.1.0"
+edition = "2024"
+description = "FogFi's fog-removal engine, compiled to WebAssembly"
+publish = false
+
+[lib]
+# cdylib: the WebAssembly file for the browser.
+# rlib: a normal Rust library, needed for tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+wasm-bindgen = "0.2.130" # connects Rust functions to JavaScript
+
+[profile.release]
+lto = true        # optimize across all crates together
+codegen-units = 1 # slower build, faster and smaller result
