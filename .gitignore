@@ -10,6 +10,7 @@ test-results/
 web/src/wasm/
 
 # Secrets and local settings
+.vercel/
 .env
 .env.*
 !.env.example

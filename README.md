@@ -5,6 +5,8 @@
 **Real-Time Fog Removal System.** A lightweight web app that removes fog, haze
 and mist from images, videos and the live camera.
 
+**Try it: https://fogfi.vercel.app**
+
 Everything runs in the browser: a Rust engine compiled to WebAssembly does the
 image processing, so pictures never leave the user's device and nothing has to
 be installed. It uses classical image processing, not neural networks.
@@ -36,19 +38,22 @@ The About page shows the version of the Rust engine if everything works.
 Or with Docker, without installing the tools: `docker compose up --build`, then open
 http://localhost:8080. See [docs/docker.md](docs/docker.md).
 
-The camera works only on `localhost` or over HTTPS, a rule set by browsers.
-[docs/docker.md](docs/docker.md) explains how to use it from a phone.
+The camera works only on `localhost` or over HTTPS, a rule set by browsers. On a phone,
+use the website, or see [docs/docker.md](docs/docker.md).
 
 ## Documentation
 
 | Document | Content |
 |---|---|
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Start here as a team member |
+| [AGENTS.md](AGENTS.md) | Rules for coding agents |
 | [docs/setup.md](docs/setup.md) | Installing the tools |
 | [docs/algorithm.md](docs/algorithm.md) | How the fog is removed |
 | [docs/architecture.md](docs/architecture.md) | How the program is built |
 | [docs/performance.md](docs/performance.md) | Measured speed and memory |
 | [docs/testing.md](docs/testing.md) | Tests, and what is not tested |
 | [docs/docker.md](docs/docker.md) | Docker, updates and phones |
+| [docs/deployment.md](docs/deployment.md) | Publishing the website |
 
 ## Structure
 

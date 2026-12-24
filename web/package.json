@@ -11,6 +11,7 @@
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && tsc && vite build",
     "preview": "vite preview",
+    "deploy": "npx vercel@69 build --prod && npx vercel@69 deploy --prebuilt --prod",
     "test": "npm run wasm && node --test \"tests/*.test.js\"",
     "bench": "npm run wasm && node bench/bench.js",
     "test:e2e": "playwright test"

@@ -110,12 +110,12 @@ Browsers allow the camera only on `localhost` or over HTTPS. On the phone,
 HTTPS, so the camera is blocked there. The same rule applies to installing the app
 and to offline use. That is why `compose.yaml` lets only this computer connect.
 
-These are the usual ways. None of them is set up in this project.
+The website https://fogfi.vercel.app has HTTPS, so use it on a phone. To test your own
+changes before they are published, these are the usual ways. None of them is set up.
 
 | Way | How it works | Good for |
 |---|---|---|
 | USB cable, Android | Chrome on the computer passes `localhost` on to the phone | A quick test. Nothing becomes public |
-| Hosting service | You upload the content of `web/dist`; the service provides HTTPS | A link that everybody can open |
 | Tunnel | A program gives your computer a temporary public HTTPS address | A short demonstration |
 | Own certificate | A tool such as mkcert makes a certificate, and you install it on the phone | A network without internet |
 
@@ -124,9 +124,8 @@ the cable. On the computer, open `chrome://inspect/#devices` in Chrome, choose
 "Port forwarding", enter port `8080` and address `localhost:8080`, and enable it.
 Then open `http://localhost:8080` in Chrome on the phone.
 
-**Hosting service:** `docker/nginx.conf` is not used there, so set the same headers
-in the service's own settings. FogFi must be at the top level of its address
-(`https://fogfi.example/`, not `https://example.com/fogfi/`).
+**Another hosting service:** upload the content of `web/dist` and set the headers from
+`docker/nginx.conf` there. [deployment.md](deployment.md) describes the current one.
 
 **Tunnel:** everybody who knows the address can open the app while it runs. Their
 pictures still stay on their own devices, because FogFi never uploads them.
