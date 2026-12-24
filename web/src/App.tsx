@@ -1,34 +1,71 @@
-import { useEffect, useState } from "react";
-import init, { engineVersion } from "./wasm/fogfi_engine";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { About } from "./pages/About";
+import { Home } from "./pages/Home";
+import { SettingsPage } from "./pages/SettingsPage";
+import { SettingsContext, loadSettings, saveSettings, type Settings } from "./settings";
 
-type EngineState =
-  | { status: "loading" }
-  | { status: "ready"; version: string }
-  | { status: "failed"; message: string };
+/** The address after # selects the page, so links and the Back button work. */
+const PAGES: { path: string; title: string; page: ComponentType }[] = [
+  { path: "", title: "Home", page: Home },
+  { path: "settings", title: "Settings", page: SettingsPage },
+  { path: "about", title: "About", page: About },
+];
+
+function currentPath() {
+  return location.hash.replace(/^#\/?/, "");
+}
 
 export function App() {
-  const [engine, setEngine] = useState<EngineState>({ status: "loading" });
+  const [path, setPath] = useState(currentPath);
+  const [settings, setSettings] = useState(loadSettings);
+  const main = useRef<HTMLElement>(null);
+  const firstRender = useRef(true);
 
   useEffect(() => {
-    // init() downloads and starts the .wasm file. Rust functions can be
-    // called only after it has finished.
-    init()
-      .then(() => setEngine({ status: "ready", version: engineVersion() }))
-      .catch((error: unknown) =>
-        setEngine({ status: "failed", message: String(error) }),
-      );
+    const onChange = () => setPath(currentPath());
+    addEventListener("hashchange", onChange);
+    return () => removeEventListener("hashchange", onChange);
   }, []);
 
+  useEffect(() => saveSettings(settings), [settings]);
+
+  const { path: active, title, page: Page } = PAGES.find((p) => p.path === path) ?? PAGES[0];
+
+  useEffect(() => {
+    document.title = active ? `${title} · FogFi` : "FogFi: Real-Time Fog Removal System";
+    // Tells screen-reader and keyboard users that a new page has opened.
+    if (!firstRender.current) {
+      main.current?.focus();
+      scrollTo(0, 0);
+    }
+    firstRender.current = false;
+  }, [active, title]);
+
+  const update = (changes: Partial<Settings>) =>
+    setSettings((current) => ({ ...current, ...changes }));
+
   return (
-    <main>
-      <h1>FogFi</h1>
-      <p className="subtitle">Real-Time Fog Removal System</p>
-      <p className={`engine ${engine.status}`} role="status">
-        {engine.status === "loading" && "Loading the Rust engine…"}
-        {engine.status === "ready" && `Rust engine ${engine.version} is running`}
-        {engine.status === "failed" &&
-          `The Rust engine could not start: ${engine.message}`}
-      </p>
-    </main>
+    <SettingsContext value={{ settings, update }}>
+      <header>
+        <a className="brand" href="#/">
+          <img src="/icon.svg" alt="" width="32" height="32" />
+          FogFi
+        </a>
+        <nav aria-label="Main">
+          {PAGES.map((page) => (
+            <a
+              key={page.path}
+              href={`#/${page.path}`}
+              aria-current={page.path === active ? "page" : undefined}
+            >
+              {page.title}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main ref={main} tabIndex={-1}>
+        <Page />
+      </main>
+    </SettingsContext>
   );
 }
