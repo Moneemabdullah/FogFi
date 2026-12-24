@@ -29,8 +29,5 @@ export function explainError(error: unknown): string {
   if (name === "QuotaExceededError") {
     return "There is not enough free storage for the result. Free some space or choose a shorter video.";
   }
-  if (name === "NotReadableError" || name === "NotFoundError") {
-    return "The video file can no longer be read. It may have been moved or changed. Choose it again.";
-  }
   return "The browser could not read or encode this video to the end. Try a lower processing resolution in the settings, or another video.";
 }

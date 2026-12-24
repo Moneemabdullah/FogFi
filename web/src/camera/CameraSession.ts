@@ -79,8 +79,8 @@ export class CameraSession {
 
       this.engine = new FogEngine();
       this.video.srcObject = stream;
-      await this.video.play();
-      if (this.closed) return;
+      // Not awaited, because it never finishes if the camera sends no picture.
+      this.video.play().catch(this.failToStart);
 
       document.addEventListener("visibilitychange", this.onVisibility);
       navigator.mediaDevices.addEventListener?.("devicechange", this.listCameras);
@@ -91,11 +91,7 @@ export class CameraSession {
       void this.listCameras();
       if (!this.paused) this.waitForFrame();
     } catch (error) {
-      this.fail(
-        error instanceof CameraProblem
-          ? error.message
-          : `The live picture could not be started. Press Start again, or reload the page. (${text(error)})`,
-      );
+      this.failToStart(error);
     }
   }
 
@@ -127,6 +123,13 @@ export class CameraSession {
     }
     this.engine?.dispose();
   }
+
+  private failToStart = (error: unknown) =>
+    this.fail(
+      error instanceof CameraProblem
+        ? error.message
+        : `The live picture could not be started. Press Start again, or reload the page. (${text(error)})`,
+    );
 
   private fail(message: string) {
     if (this.closed) return;

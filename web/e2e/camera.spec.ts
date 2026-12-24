@@ -455,6 +455,21 @@ test("explains a camera that sends no pictures", async ({ page }) => {
   await expectAllClosed(page);
 });
 
+test("explains a camera that never sends a picture", async ({ page }) => {
+  await openScreen(page);
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = document.createElement("canvas").captureStream(0);
+      window.probe.tracks.push(...stream.getTracks());
+      return stream;
+    };
+  });
+  await startButton(page).click();
+  await expect(page.getByRole("alert")).toContainText("sends no pictures");
+  await stopButton(page).click();
+  await expectAllClosed(page);
+});
+
 test("explains an engine failure and switches the camera off", async ({ page }) => {
   await openScreen(page);
   await start(page);

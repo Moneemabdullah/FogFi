@@ -1,4 +1,5 @@
-# Checks every pull request and every change on main.
+# Checks every pull request and every change on main. GitHub draws the jobs as a
+# graph: open the Actions tab and choose a run.
 name: CI
 
 on:
@@ -15,24 +16,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # One job, because each job would have to install the tools again.
-  check:
+  engine:
+    name: Rust engine
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
-        working-directory: web
+        working-directory: rust-engine
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # rustup is part of the runner and reads rust-toolchain.toml.
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test
 
-      - uses: actions/setup-node@v7
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
+          persist-credentials: false
       - name: Keep Rust tools and compiled code between runs
         uses: actions/cache@v6
         with:
@@ -41,39 +53,103 @@ jobs:
             ~/.cargo/registry
             ~/.cache/.wasm-pack
             rust-engine/target
-          key: rust-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'rust-engine/Cargo.lock', '.github/workflows/ci.yml') }}
-
-      # rustup is part of the runner and reads rust-toolchain.toml.
+          key: wasm-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'rust-engine/Cargo.lock', '.github/workflows/ci.yml') }}
       - name: Install Rust
         run: rustup toolchain install
       - name: Install wasm-pack
         run: command -v wasm-pack || cargo install wasm-pack --version 0.15.2 --locked
+      - name: Compile the engine
+        run: npm run wasm
+        working-directory: web
+      # The next jobs use this result, so the engine is compiled only once.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wasm
+          path: web/src/wasm/
+          if-no-files-found: error
+          retention-days: 1
+
+  website:
+    name: Website
+    needs: wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: wasm
+          path: web/src/wasm/
       - name: Install npm packages
         run: npm ci
-
-      - name: Engine format
-        working-directory: rust-engine
-        run: cargo fmt --check
-      - name: Engine lint
-        working-directory: rust-engine
-        run: cargo clippy --all-targets -- -D warnings
-      - name: Engine tests
-        working-directory: rust-engine
-        run: cargo test
-
+      - name: Types
+        run: npx tsc
       - name: Engine tests from JavaScript
-        run: npm test
+        run: node --test "tests/*.test.js"
       - name: Production build
-        run: npm run build
-      # Uses the Google Chrome that is part of the runner.
-      - name: Screen tests
-        run: npm run test:e2e
+        run: npx vite build
 
+  screens:
+    name: Screens (${{ matrix.size }})
+    needs: wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # show the result of every size
+      matrix:
+        size: [phone, tablet, desktop, offline]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: wasm
+          path: web/src/wasm/
+      - name: Install npm packages
+        run: npm ci
+      # Uses the Google Chrome that is part of the runner.
+      - name: Tests in Chrome
+        run: npm run test:e2e -- --project ${{ matrix.size }}
+        env:
+          SKIP_WASM: 1
       - name: Keep the screenshots of failed tests
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results
+          name: test-results-${{ matrix.size }}
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  # The rule that protects main waits for this job, so do not rename it. It always
+  # runs, because GitHub would count a skipped job as passed.
+  check:
+    name: check
+    if: always()
+    needs: [engine, wasm, website, screens]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Everything passed
+        run: '[ "$RESULTS" = "success success success success" ]'
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

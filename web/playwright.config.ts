@@ -29,7 +29,8 @@ export default defineConfig({
     { name: "offline", testMatch: offlineTests, use: size(1280, 800) },
   ],
   webServer: {
-    command: `npm run wasm && npx vite --port ${port} --strictPort`,
+    // GitHub compiles the engine once for all test jobs and then sets SKIP_WASM.
+    command: `${process.env.SKIP_WASM ? "" : "npm run wasm && "}npx vite --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     timeout: 180_000,
   },

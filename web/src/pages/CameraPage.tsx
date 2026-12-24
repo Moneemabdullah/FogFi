@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CameraSession, type Report } from "../camera/CameraSession";
+import { keepScreenOn } from "../keepScreenOn";
 import { CAMERA_RATES, FRAME_SIZES, useSettings, type Mode } from "../settings";
 import "./CameraPage.css";
 
@@ -19,6 +20,8 @@ export function CameraPage() {
   useEffect(() => () => session.current?.close(), []);
 
   useEffect(() => session.current?.setSettings(settings), [settings]);
+
+  useEffect(() => (status === "running" ? keepScreenOn() : undefined), [status]);
 
   function start(deviceId?: string) {
     if (!video.current || !enhanced.current) return;
