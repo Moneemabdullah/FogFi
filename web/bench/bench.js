@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
-import { ESTIMATION_SIDE } from "../src/engine/modes.ts";
+import { ESTIMATION_SIDE, LIVE_SIDE } from "../src/engine/modes.ts";
 import * as engine from "../src/wasm/fogfi_engine.js";
 import { measure } from "./measure.js";
 
@@ -22,7 +22,7 @@ const RUNS = 60;
 function inNode() {
   const file = new URL("../src/wasm/fogfi_engine_bg.wasm", import.meta.url);
   engine.initSync({ module: readFileSync(file) });
-  return measure(engine, SIZES, ESTIMATION_SIDE, RUNS);
+  return measure(engine, SIZES, ESTIMATION_SIDE, LIVE_SIDE, RUNS);
 }
 
 async function inChrome() {
@@ -40,13 +40,13 @@ async function inChrome() {
     await page.goto("http://bench.test/");
     console.log(`Chrome ${browser.version()}`);
     return await page.evaluate(
-      async ([sizes, modes, runs]) => {
+      async ([sizes, modes, liveSide, runs]) => {
         const engine = await import("/src/wasm/fogfi_engine.js");
         const { measure } = await import("/bench/measure.js");
         await engine.default();
-        return measure(engine, sizes, modes, runs);
+        return measure(engine, sizes, modes, liveSide, runs);
       },
-      [SIZES, ESTIMATION_SIDE, RUNS],
+      [SIZES, ESTIMATION_SIDE, LIVE_SIDE, RUNS],
     );
   } finally {
     await browser.close();

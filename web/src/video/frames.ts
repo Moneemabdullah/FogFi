@@ -18,17 +18,20 @@ export class FrameProcessor {
   private engine = new FogEngine();
   private before: CanvasRenderingContext2D;
   private after: CanvasRenderingContext2D;
+  /** The video plays while it is recorded, so the engine has to keep up. */
+  private live: boolean;
   private activeSince: number | null = performance.now();
   private activeTime = 0;
 
   constructor(
-    { plan: { width, height }, original, enhanced }: JobOptions,
+    { plan: { width, height, method }, original, enhanced }: JobOptions,
     private settings: Settings,
   ) {
     for (const canvas of [original, enhanced]) {
       canvas.width = width;
       canvas.height = height;
     }
+    this.live = method === "recorded";
     // The pixels are read back after every frame, which is slow from the graphics card.
     this.before = original.getContext("2d", { willReadFrequently: true })!;
     this.after = enhanced.getContext("2d")!;
@@ -40,7 +43,10 @@ export class FrameProcessor {
     draw(this.before);
     const pixels = this.before.getImageData(0, 0, width, height);
     try {
-      const { image } = await this.engine.process(pixels, this.settings, this.frames > 0);
+      const { image } = await this.engine.process(pixels, this.settings, {
+        continues: this.frames > 0,
+        live: this.live,
+      });
       this.after.putImageData(image, 0, 0);
     } catch (error) {
       throw new VideoError(`Fog removal failed. ${error instanceof Error ? error.message : ""}`);

@@ -20,9 +20,10 @@ function foggyPicture(width, height) {
 
 /**
  * Times every size in every mode, with the default settings.
- * `modes` maps a mode's name to its estimation side.
+ * `modes` maps a mode's name to its estimation side. "live" is the time for a camera
+ * frame, "best" for a photo or a frame of a video file.
  */
-export function measure({ FogSettings, VideoFogRemover }, sizes, modes, runs) {
+export function measure({ FogSettings, VideoFogRemover }, sizes, modes, liveSide, runs) {
   const results = [];
   const remover = new VideoFogRemover();
   const settings = new FogSettings();
@@ -30,20 +31,21 @@ export function measure({ FogSettings, VideoFogRemover }, sizes, modes, runs) {
     const pixels = foggyPicture(width, height);
     for (const [mode, side] of Object.entries(modes)) {
       settings.estimationSide = side;
-      remover.reset();
-      const times = [];
-      for (let i = 0; i < WARM_UP + runs; i++) {
-        const start = performance.now();
-        remover.process(pixels, width, height, settings);
-        if (i >= WARM_UP) times.push(performance.now() - start);
+      const row = { size: `${width}x${height}`, mode };
+      for (const [name, live] of [["live", liveSide], ["best", 0]]) {
+        settings.liveSide = live;
+        remover.reset();
+        const times = [];
+        for (let i = 0; i < WARM_UP + runs; i++) {
+          const start = performance.now();
+          remover.process(pixels, width, height, settings);
+          if (i >= WARM_UP) times.push(performance.now() - start);
+        }
+        times.sort((a, b) => a - b);
+        row[`${name}: median ms`] = Number(times[Math.floor(runs / 2)].toFixed(1));
+        row[`${name}: worst ms`] = Number(times[runs - 1].toFixed(1));
       }
-      times.sort((a, b) => a - b);
-      results.push({
-        size: `${width}x${height}`,
-        mode,
-        "median ms": Number(times[Math.floor(runs / 2)].toFixed(1)),
-        "worst ms": Number(times[runs - 1].toFixed(1)),
-      });
+      results.push(row);
     }
   }
   return results;

@@ -40,14 +40,19 @@ export class FogEngine {
    * Removes fog from one image.
    *
    * The pixels are moved to the worker, not copied: `image` is empty afterwards.
-   * Pass `continues: true` for every frame of a video except the first.
+   * Pass `continues: true` for every frame of a video except the first,
+   * and `live: true` if the result must keep up with a camera or a playing video.
    */
-  process(image: ImageData, settings: Settings, continues = false): Promise<FogResult> {
+  process(
+    image: ImageData,
+    settings: Settings,
+    { continues = false, live = false } = {},
+  ): Promise<FogResult> {
     if (this.closed) return Promise.reject(this.closed);
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
-      const request: EngineRequest = { id, image, settings, continues };
+      const request: EngineRequest = { id, image, settings, continues, live };
       this.worker.postMessage(request, [image.data.buffer]);
     });
   }

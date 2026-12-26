@@ -32,7 +32,7 @@ function process(page: Page, steps: Step[]) {
       const { image, milliseconds } = await engine.process(
         picture(scene),
         settings,
-        continues,
+        { continues },
       );
       const sum = (image.data as Uint8ClampedArray).reduce((a, b) => a + b, 0);
       results.push({ sum, milliseconds });

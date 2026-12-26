@@ -2,7 +2,7 @@
 // Runs the Rust engine in a second thread, so that the page stays responsive.
 
 import init, { FogSettings, VideoFogRemover } from "../wasm/fogfi_engine";
-import { ESTIMATION_SIDE } from "./modes";
+import { ESTIMATION_SIDE, LIVE_SIDE } from "./modes";
 import type { EngineRequest, EngineResponse } from "./protocol";
 
 // Both objects live in WebAssembly memory, so they are created once and reused.
@@ -12,7 +12,7 @@ const ready = init().then(() => ({
 }));
 
 self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
-  const { id, image, settings, continues } = data;
+  const { id, image, settings, continues, live } = data;
   try {
     const { engineSettings, remover } = await ready;
     engineSettings.omega = settings.omega;
@@ -21,6 +21,7 @@ self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
     engineSettings.guidedRadius = settings.guidedRadius;
     engineSettings.claheClip = settings.clahe ? settings.claheClip : undefined;
     engineSettings.estimationSide = ESTIMATION_SIDE[settings.mode];
+    engineSettings.liveSide = live ? LIVE_SIDE : 0;
 
     // A single image or a new video must not depend on what came before.
     if (!continues) remover.reset();
