@@ -14,7 +14,8 @@ export function serviceWorker(): Plugin {
       const files = readdirSync(dir, { recursive: true, encoding: "utf8" })
         .filter((file) => statSync(join(dir, file)).isFile())
         .map((file) => file.replaceAll("\\", "/"))
-        .filter((file) => file !== "sw.js")
+        // The app never needs these. The last three are for other websites.
+        .filter((file) => !["sw.js", "robots.txt", "sitemap.xml", "social.jpg"].includes(file))
         .sort()
         .map((file) => [
           file === "index.html" ? "/" : `/${file}`,

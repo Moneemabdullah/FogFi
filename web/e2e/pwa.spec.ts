@@ -138,17 +138,20 @@ test("the app and the Rust engine work without a network connection", async ({ p
   expect(await runEngine(page)).toBe(64);
 
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1, name: "FogFi" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: /^Remove fog/ })).toBeVisible();
   expect(await runEngine(page)).toBe(64);
-  await page.getByRole("link", { name: "About" }).click();
+  await page.getByRole("button", { name: "About" }).click();
   await expect(page.getByTestId("engine-version")).toHaveText(/^\d+\.\d+\.\d+$/);
 
   // A new tab, opened from the address bar.
   const second = await page.context().newPage();
   await second.goto(address);
-  await expect(second.getByRole("heading", { level: 1, name: "FogFi" })).toBeVisible();
+  await expect(second.getByRole("heading", { level: 1, name: /^Remove fog/ })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+/** The service worker itself, and files that only other websites read. */
+const NOT_SAVED = ["sw.js", "robots.txt", "sitemap.xml", "social.jpg"];
 
 test("only the app's own files are saved, never pictures", async ({ page }) => {
   await open(page);
@@ -166,7 +169,7 @@ test("only the app's own files are saved, never pictures", async ({ page }) => {
 
   const built = await readdir(folder, { recursive: true, withFileTypes: true });
   const files = built
-    .filter((file) => file.isFile() && file.name !== "sw.js")
+    .filter((file) => file.isFile() && !NOT_SAVED.includes(file.name))
     .map((file) => join(file.parentPath, file.name).slice(folder.length))
     .map((path) => (path === "/index.html" ? "/" : path));
   expect(saved.sort()).toEqual(files.sort());
