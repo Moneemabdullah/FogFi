@@ -8,6 +8,7 @@
 | Every screen in Chrome | `web` | `npm run test:e2e` |
 | One screen only | `web` | `npx playwright test camera` |
 | Speed | `web` | `npm run bench` |
+| Picture quality | `web` | `npm run quality` |
 
 GitHub runs all of these except the speed test for every pull request. The Actions tab
 shows the jobs as a graph:

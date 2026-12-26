@@ -85,6 +85,7 @@ folder along with the code. A `RUSTFLAGS` environment variable would switch it o
 | View the production build | `web` | `npm run preview` |
 | Test the engine | `rust-engine` | `cargo test` |
 | Test the engine from JavaScript | `web` | `npm test` |
+| Check the picture quality | `web` | `npm run quality` |
 | Measure the engine's speed | `web` | `npm run bench`, or `npm run bench -- --chrome` |
 | Test the screens (needs Google Chrome) | `web` | `npm run test:e2e` |
 | Run one test | `rust-engine` | `cargo test fast_version` |

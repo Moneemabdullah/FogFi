@@ -32,6 +32,7 @@ together, and [docs/algorithm.md](docs/algorithm.md) before changing the engine.
 | `web` | `npm run wasm` | Rebuild the engine after changing Rust code |
 | `web` | `npm run build` | Types and production build |
 | `web` | `npm test` | Engine tests from JavaScript |
+| `web` | `npm run quality` | Picture quality scores, before and after changing the engine |
 | `web` | `npm run test:e2e` | All screen tests, about 4 minutes. Needs Google Chrome |
 | `web` | `npx playwright test video.spec --project phone` | One screen at one size |
 | `rust-engine` | `cargo test` | Algorithm tests |

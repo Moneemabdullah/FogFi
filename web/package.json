@@ -14,6 +14,7 @@
     "deploy": "npx vercel@69 build --prod && npx vercel@69 deploy --prebuilt --prod",
     "test": "npm run wasm && node --test \"tests/*.test.js\"",
     "bench": "npm run wasm && node bench/bench.js",
+    "quality": "npm run wasm && node bench/quality.js",
     "test:e2e": "playwright test"
   },
   "dependencies": {
