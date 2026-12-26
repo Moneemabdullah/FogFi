@@ -1,22 +1,12 @@
-.camera-top {
-  display: grid;
-  gap: 1.25rem;
-}
-
-/* On phones the enhanced picture comes first and stays small enough to be seen
-   together with the buttons. */
-.camera-views {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  width: 100%;
-}
-
 .camera-views[hidden] {
   display: none;
 }
 
 .camera-views figure {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   margin: 0;
 }
 
@@ -24,43 +14,62 @@
 .camera-views video {
   display: block;
   width: 100%;
-  height: auto;
-  /* Used only until the real size of the picture is known. */
-  aspect-ratio: auto 4 / 3;
-  max-height: 50vh;
-  max-height: 50dvh; /* without the browser's own bars on phones */
+  height: 100%;
   object-fit: contain;
   background: #000;
   border-radius: 0.75rem;
 }
 
-.camera-views figcaption {
-  padding-top: 0.25rem;
-  color: var(--muted);
+/* On a phone the original is a small picture in the corner. */
+.camera-views .camera-original {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  width: 30%;
+  height: 30%;
+  overflow: hidden;
+  border: 2px solid #fff;
+  border-radius: 0.75rem;
 }
 
-@media (min-width: 45rem) {
-  .camera-views {
+.camera-settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.camera-settings .field {
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 0.9rem;
+}
+
+.camera-settings select {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0.5rem 0;
+  font-size: 0.85rem;
+}
+
+@media (min-width: 60rem) {
+  /* Before and after read from left to right. */
+  .picture.camera-views {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
   }
 
-  /* Side by side, before and after read from left to right. */
   .camera-enhanced {
     order: 1;
   }
-}
 
-/* A phone held sideways has little height: title and buttons share one row. */
-@media (max-height: 30rem) {
-  .camera-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+  .camera-views .camera-original {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 100%;
+    border: 0;
   }
 
-  .camera-views canvas,
-  .camera-views video {
-    max-height: 40vh;
-    max-height: 40dvh;
+  .camera-settings {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -37,6 +37,10 @@ pub struct FogSettings {
     /// Smaller is faster and less precise. 0 estimates at full size.
     #[wasm_bindgen(js_name = estimationSide)]
     pub estimation_side: u32,
+    /// For live pictures: longest side of the copy on which details are searched,
+    /// which is fast but keeps the noise. 0 takes the time for the best result.
+    #[wasm_bindgen(js_name = liveSide)]
+    pub live_side: u32,
 }
 
 #[wasm_bindgen]
@@ -52,6 +56,7 @@ impl FogSettings {
             guided_radius: defaults.guided_radius as u32,
             clahe_clip: defaults.clahe_clip,
             estimation_side: defaults.estimation_side as u32,
+            live_side: defaults.live_side as u32,
         }
     }
 }
@@ -65,6 +70,7 @@ impl FogSettings {
             guided_radius: self.guided_radius as usize,
             clahe_clip: self.clahe_clip,
             estimation_side: self.estimation_side as usize,
+            live_side: self.live_side as usize,
             ..FogParams::default()
         }
     }

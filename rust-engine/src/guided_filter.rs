@@ -66,6 +66,28 @@ pub fn coefficients(
 }
 
 impl Coefficients {
+    /// A filter that returns the guide as it is.
+    pub(crate) fn unchanged(guide: &Plane) -> Self {
+        let filled = |value| Plane {
+            values: vec![value; guide.values.len()],
+            ..*guide
+        };
+        Self {
+            a: filled(1.0),
+            b: filled(0.0),
+        }
+    }
+
+    /// One filter with the result `share * self + other_share * other`.
+    pub(crate) fn combined(mut self, share: f32, other: &Self, other_share: f32) -> Self {
+        for (plane, other) in [(&mut self.a, &other.a), (&mut self.b, &other.b)] {
+            for (value, other) in plane.values.iter_mut().zip(&other.values) {
+                *value = share * *value + other_share * other;
+            }
+        }
+        self
+    }
+
     /// Calculates the smoothed map for a guide of any size.
     pub fn apply(&self, guide: &Plane) -> Plane {
         let (width, height) = (guide.width, guide.height);

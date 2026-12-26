@@ -64,7 +64,7 @@ function sideways(file: Upload): Upload {
 
 const choose = (page: Page, file: Upload) => page.locator("input[type=file]").setInputFiles(file);
 const done = async (page: Page) => {
-  // The Settings page has status elements too, so wait until this page is open.
+  // The status of an older screen must not count.
   await expect(page.getByRole("heading", { level: 1, name: "Image" })).toBeVisible();
   await expect(page.getByRole("status")).toHaveText("Done.", { timeout: 60_000 });
 };
@@ -240,12 +240,28 @@ test("changed settings apply to the same photo", async ({ page }) => {
   await choose(page, await photo(page, "a.jpg", 600, 400));
   await done(page);
   const before = await pixel(page, "Enhanced photo", 0.6, 0.8);
-  await page.getByRole("link", { name: "Settings" }).click();
-  await page.getByRole("slider", { name: "Strength" }).fill("0.2");
-  await page.getByRole("link", { name: "Image" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("slider", { name: "Noise protection" }).fill("0.8");
+  await expect(page.getByRole("status")).toContainText("Removing fog…");
   await done(page);
   await expect(page.getByRole("heading", { name: "a.jpg" })).toBeVisible();
   expect(await pixel(page, "Enhanced photo", 0.6, 0.8)).not.toEqual(before);
+});
+
+test("the strength is adjusted next to the photo", async ({ page }) => {
+  const counts = await countResources(page);
+  await page.goto("/#/image");
+  await choose(page, await photo(page, "a.jpg", 600, 400));
+  await done(page);
+  const before = await pixel(page, "Enhanced photo", 0.6, 0.8);
+  const strength = page.getByRole("slider", { name: "Strength" });
+  // Quick steps, as when dragging. Only the last one may count.
+  for (const value of ["0.6", "0.4", "0.2", "0"]) await strength.fill(value);
+  await done(page);
+  const after = await pixel(page, "Enhanced photo", 0.6, 0.8);
+  expect(after).not.toEqual(before);
+  await expect(page.getByText("0 %", { exact: true })).toBeVisible();
+  expect((await counts()).workers).toBe(0);
 });
 
 test("the newest photo and method win while an older one is processed", async ({ page }) => {
@@ -466,15 +482,15 @@ test("workers, canvases and object URLs are freed", async ({ page }) => {
   await choose(page, await photo(page, "large.jpg", 3000, 2400));
   await expect(page.getByRole("status")).toContainText("Removing fog…");
   expect((await counts()).workers).toBe(1);
-  await page.getByRole("link", { name: "About" }).click();
-  // The About page starts no worker, so none may be left.
+  await page.getByRole("link", { name: "Start over" }).click();
+  // The start screen has no worker, so none may be left.
   await expect.poll(counts).toEqual({ workers: 0, urls: 0 });
 
-  await page.getByRole("link", { name: "Image" }).click();
+  await page.goBack();
   await done(page);
   const canvases = await page.locator("canvas").elementHandles();
   expect(canvases).toHaveLength(2);
-  await page.getByRole("link", { name: "About" }).click();
+  await page.getByRole("link", { name: "Start over" }).click();
   for (const canvas of canvases) {
     // Polled, because the page changes a moment after the click.
     await expect

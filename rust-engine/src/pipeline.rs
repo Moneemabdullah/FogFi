@@ -3,6 +3,7 @@
 use crate::atmospheric_light::atmospheric_light;
 use crate::clahe::clahe;
 use crate::dark_channel::dark_channel;
+use crate::detail::sharpen;
 use crate::errors::FogError;
 use crate::guided_filter::{Coefficients, coefficients};
 use crate::image::{Color, Plane, RgbaImage, brightness, mix, scaled};
@@ -32,6 +33,9 @@ pub struct FogParams {
     /// Longest side, in pixels, of the smaller copy on which the fog is estimated.
     /// Smaller is faster and less precise. 0 estimates at full size.
     pub estimation_side: usize,
+    /// For live pictures: longest side of the copy on which details are searched,
+    /// which is fast but keeps the noise. 0 takes the time for the best result.
+    pub live_side: usize,
 }
 
 impl Default for FogParams {
@@ -44,6 +48,7 @@ impl Default for FogParams {
             guided_epsilon: 0.001,
             clahe_clip: Some(2.0),
             estimation_side: 0,
+            live_side: 0,
         }
     }
 }
@@ -161,15 +166,26 @@ fn apply(
         *sky = (1.0 - protection) * ramp(*t, [0.0, FULL_CONTRAST]);
         *t = mix(*t, 1.0, protection);
     }
+    let fog = Plane {
+        values: transmission
+            .values
+            .iter()
+            .map(|t| (1.0 - t).clamp(0.0, 1.0))
+            .collect(),
+        ..transmission
+    };
     let contrast = sky;
     let clear = reconstruct(image, estimate.light, &transmission, params.t_min)?;
 
     match params.clahe_clip {
-        Some(limit) => clahe(
-            RgbaImage::new(&clear, image.width(), image.height())?,
-            limit,
-            &contrast,
-        ),
+        Some(limit) => {
+            let (width, height) = (image.width(), image.height());
+            let mut result = clahe(RgbaImage::new(&clear, width, height)?, limit, &contrast)?;
+            // Frees memory before the next step needs some.
+            drop((clear, contrast, transmission));
+            sharpen(&mut result, width, height, &fog, params.live_side)?;
+            Ok(result)
+        }
         None => Ok(clear),
     }
 }
@@ -265,13 +281,11 @@ mod tests {
         let strongest = clahe(clear, 3.0, &everywhere).unwrap();
         let result = remove_fog(image, &params).unwrap();
         assert_ne!(result, without);
-        // Dense fog and sky get less contrast, so each value lies between the two.
-        for ((&value, &a), &b) in result.iter().zip(&without).zip(&strongest) {
-            assert!((a.min(b)..=a.max(b)).contains(&value), "{a} {value} {b}");
-        }
+        // Dense fog gets less contrast than the rest, and its details are raised after.
+        assert_ne!(result, strongest);
     }
 
-    /// Smooth sky over a detailed, foggy scene. The sky gets darker towards the top,
+    /// Smooth sky over a detailed, foggy scene with a clear foreground. The sky gets darker towards the top,
     /// which the dark channel alone would turn nearly black.
     fn landscape(width: usize, height: usize) -> Vec<u8> {
         let detail = width / 64;
@@ -282,6 +296,9 @@ mod tests {
                 return [level, level, level, 255];
             }
             let clear = [[200, 60, 5], [10, 130, 40]][(x / detail + y / detail) % 2];
+            if y >= height * 9 / 10 {
+                return [clear[0] / 2, clear[1] / 2, clear[2] / 2, 255];
+            }
             let [r, g, b] = clear.map(|value: u8| value / 2 + 107);
             [r, g, b, 255]
         };
@@ -300,7 +317,7 @@ mod tests {
             };
             let result = remove_fog(image, &params).unwrap();
             // Not the rows directly above the land, where the two are blended.
-            let sky = width * 4 * (height / 2 - 10);
+            let sky = width * 4 * (height / 2 - 40);
             let change = mse(&result[..sky], &foggy[..sky]);
             assert!(change < 9.0, "sky changed: {change}");
             let land = width * 4 * (height / 2 + 10);

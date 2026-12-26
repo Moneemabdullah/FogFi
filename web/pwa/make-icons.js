@@ -6,7 +6,7 @@ import { chromium } from "@playwright/test";
 
 const file = (path) => new URL(`../public/${path}`, import.meta.url);
 const svg = readFileSync(file("icon.svg"), "utf8");
-const background = "#0a1628";
+const background = "#1c1e16";
 
 const browser = await chromium.launch({ channel: "chrome" });
 

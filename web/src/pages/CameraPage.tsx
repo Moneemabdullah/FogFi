@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CameraSession, type Report } from "../camera/CameraSession";
+import type { ScreenProps } from "../files";
 import { keepScreenOn } from "../keepScreenOn";
 import { CAMERA_RATES, FRAME_SIZES, useSettings, type Mode } from "../settings";
 import "./CameraPage.css";
 
-export function CameraPage() {
+export function CameraPage({ incoming }: ScreenProps) {
   const { settings, update } = useSettings();
   const [status, setStatus] = useState<"off" | "starting" | "running">("off");
   const [problem, setProblem] = useState("");
@@ -16,8 +17,11 @@ export function CameraPage() {
   const enhanced = useRef<HTMLCanvasElement>(null);
   const session = useRef<CameraSession | null>(null);
 
-  // Leaving the screen must switch the camera off.
-  useEffect(() => () => session.current?.close(), []);
+  useEffect(() => {
+    if (incoming === "camera") start();
+    // Leaving the screen must switch the camera off.
+    return () => session.current?.close();
+  }, []);
 
   useEffect(() => session.current?.setSettings(settings), [settings]);
 
@@ -76,9 +80,30 @@ export function CameraPage() {
       : "Choose the Fast mode or a lower resolution for smoother movement.";
   const on = status !== "off";
   return (
-    <>
-      <div className="camera-top">
-        <h1>Live Camera</h1>
+    <div className={on ? "workspace" : "workspace empty"}>
+      <h1 className={on ? "hidden-title" : ""}>Live Camera</h1>
+
+      {/* Always in the page, because the session needs both elements to start. */}
+      <div className="picture camera-views" hidden={!on}>
+        <figure className="camera-enhanced">
+          <canvas
+            ref={enhanced}
+            width="640"
+            height="480"
+            role="img"
+            aria-label="Live picture without fog"
+          />
+          <figcaption>Fog removed</figcaption>
+        </figure>
+        <figure className="camera-original">
+          {/* Without playsInline and muted, iPhones open the video in full screen or
+              refuse to play it. */}
+          <video ref={video} playsInline muted aria-label="Live picture from the camera" />
+          <figcaption>Original</figcaption>
+        </figure>
+      </div>
+
+      <div className="controls">
         <div className="actions">
           {/* One button, so that keyboard focus stays on it. */}
           <button type="button" className="primary" onClick={() => (on ? stop() : start())}>
@@ -90,7 +115,6 @@ export function CameraPage() {
             </button>
           )}
         </div>
-      </div>
       {!on && (
         <p className="muted">
           See through fog live. The pictures stay on this device, and there is no sound
@@ -108,26 +132,6 @@ export function CameraPage() {
           Starting the camera. If your browser asks, allow FogFi to use it.
         </p>
       )}
-
-      {/* Always in the page, because the session needs both elements to start. */}
-      <div className="camera-views" hidden={!on}>
-        <figure className="camera-enhanced">
-          <canvas
-            ref={enhanced}
-            width="640"
-            height="480"
-            role="img"
-            aria-label="Live picture without fog"
-          />
-          <figcaption>Fog removed</figcaption>
-        </figure>
-        <figure>
-          {/* Without playsInline and muted, iPhones open the video in full screen or
-              refuse to play it. */}
-          <video ref={video} playsInline muted aria-label="Live picture from the camera" />
-          <figcaption>Original</figcaption>
-        </figure>
-      </div>
 
       {status === "running" && (
         <>
@@ -173,8 +177,8 @@ export function CameraPage() {
         </>
       )}
 
-      <section className="panel" aria-label="Camera settings">
-        <div className="choices">
+      <section aria-label="Camera settings">
+        <div className="camera-settings">
           {on && cameras.length > 1 && (
             <label className="field">
               Camera
@@ -230,6 +234,7 @@ export function CameraPage() {
           </label>
         </div>
       </section>
-    </>
+      </div>
+    </div>
   );
 }

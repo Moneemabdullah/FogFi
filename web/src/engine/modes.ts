@@ -9,3 +9,9 @@ import type { Mode } from "../settings";
  * front of fog, become a little lighter.
  */
 export const ESTIMATION_SIDE: Record<Mode, number> = { fast: 192, balanced: 320, quality: 0 };
+
+/**
+ * Live pictures must keep up with the camera, so the engine searches details on a copy
+ * with this longest side and does not remove noise. Photos and video files take the time.
+ */
+export const LIVE_SIDE = 240;

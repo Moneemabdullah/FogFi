@@ -226,7 +226,10 @@ export class CameraSession {
         this.nextDue = Math.max(this.nextDue + interval, now);
         const { continues } = this;
         this.continues = true;
-        const result = await this.engine.process(frame, this.settings, continues);
+        const result = await this.engine.process(frame, this.settings, {
+          continues,
+          live: true,
+        });
         if (this.closed) return;
         this.draw(result.image);
         // Not counted if the settings changed or the page was hidden meanwhile.

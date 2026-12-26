@@ -1,51 +1,147 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { collectErrors, expectNoSidewaysScroll } from "./helpers";
 
-test("every page opens from the menu, fits the screen and has no errors", async ({
-  page,
-}, info) => {
-  const errors = collectErrors(page);
-  await page.goto("/");
-  const links = page.getByRole("navigation").getByRole("link");
-  const titles = await links.allTextContents();
-  expect(titles).toContain("Settings");
+const startHeading = (page: Page) =>
+  page.getByRole("heading", { level: 1, name: /^Remove fog from/ });
 
-  for (const title of titles) {
-    await links.getByText(title, { exact: true }).click();
+test("every screen fits, with Settings and About open too", async ({ page }, info) => {
+  const errors = collectErrors(page);
+  for (const screen of ["", "image", "video", "camera"]) {
+    await page.goto(`/#/${screen}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(links.getByText(title, { exact: true })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
     await expectNoSidewaysScroll(page);
-    const name = title.toLowerCase().replaceAll(" ", "-");
-    await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true });
+    await page.screenshot({ path: info.outputPath(`${screen || "start"}.png`) });
+    for (const name of ["Settings", "About"]) {
+      await page.getByRole("button", { name }).click();
+      await expect(page.getByRole("complementary", { name })).toBeVisible();
+      await expectNoSidewaysScroll(page);
+      await page.screenshot({ path: info.outputPath(`${screen || "start"}-${name}.png`) });
+    }
+    await page.keyboard.press("Escape");
   }
   expect(errors).toEqual([]);
 });
 
-test("every tool opens from the home page", async ({ page }) => {
-  for (const title of ["Image", "Video", "Live Camera"]) {
+test("the start screen and a photo need no scrolling", async ({ page }, info) => {
+  const phone = [[375, 667], [360, 640], [667, 375]];
+  const sizes = info.project.name === "phone" ? phone : [[768, 1024], [1280, 640], [1920, 1080]];
+  const scrolling = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("html, main, .controls")]
+        .filter((element) => element.scrollHeight > element.clientHeight + 1)
+        .map((element) => `${element.className || element.tagName} ${element.scrollHeight}`),
+    );
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height });
     await page.goto("/#/");
-    await page.getByRole("region", { name: "Tools" }).getByRole("link", { name: title }).click();
-    await expect(page).toHaveTitle(`${title} · FogFi`);
+    await expect(page.getByRole("button", { name: "Live camera" })).toBeInViewport({ ratio: 1 });
+    expect(await scrolling(), `start ${width}x${height}`).toEqual([]);
+    await page.getByRole("button", { name: "Try this example" }).click();
+    await expect(page.getByRole("button", { name: "Download PNG" })).toBeEnabled({ timeout: 60_000 });
+    await expect(page.getByRole("button", { name: "Download PNG" })).toBeInViewport({ ratio: 1 });
+    expect(await scrolling(), `photo ${width}x${height}`).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`photo-${width}x${height}.png`) });
   }
 });
 
-test("the Back button returns to the previous page", async ({ page }) => {
-  await page.goto("/#/settings");
-  await page.getByRole("link", { name: "About" }).click();
-  await expect(page).toHaveTitle("About · FogFi");
+test("search engines can read the page without running it", async ({ page, request }) => {
+  const html = await (await request.get("/")).text();
+  await page.goto("/");
+  await expect(startHeading(page)).toBeVisible();
+  const [before, after, data] = await page.evaluate((source) => {
+    const texts = (root: ParentNode) =>
+      [...root.querySelectorAll(".start-text > *, .uses li > *")].map((element) =>
+        element.textContent!.replace(/\s+/g, " ").trim(),
+      );
+    const saved = new DOMParser().parseFromString(source, "text/html");
+    const json = saved.querySelector('script[type="application/ld+json"]')!.textContent!;
+    return [texts(saved), texts(document), JSON.parse(json)] as const;
+  }, html);
+  expect(before).toHaveLength(8);
+  expect(before).toEqual(after);
+  expect(data["@type"]).toBe("WebApplication");
+  expect(await (await request.get("/robots.txt")).text()).toContain("Sitemap:");
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("<loc>");
+  expect((await request.get("/social.jpg")).headers()["content-type"]).toBe("image/jpeg");
+});
+
+test("the example opens with the fog removed, and Back returns", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try this example" }).click();
+  await expect(page).toHaveTitle("Image · FogFi");
+  await expect(page.getByRole("status")).toHaveText("Done.", { timeout: 60_000 });
+  // The result is what people came for, so it is visible without scrolling. The slider
+  // shows half of it.
+  await expect(page.getByRole("img", { name: "Enhanced photo" })).toBeInViewport({ ratio: 0.45 });
+  await page.screenshot({ path: info.outputPath("example.png") });
   await page.goBack();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(startHeading(page)).toBeVisible();
 });
 
-test("an unknown address shows the home page", async ({ page }) => {
+test("one button opens photos and videos, even without a file type", async ({ page }) => {
+  for (const [name, mimeType, title, error] of [
+    ["notes.txt", "text/plain", "Image", "not a JPG, PNG or WebP photo"],
+    ["clip.mp4", "video/mp4", "Video", "cannot open the video"],
+    ["clip.mkv", "", "Video", "cannot open the video"],
+  ]) {
+    await page.goto("/#/");
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose a photo or video" }).click();
+    await (await chooser).setFiles({ name, mimeType, buffer: Buffer.from("no picture") });
+    await expect(page).toHaveTitle(`${title} · FogFi`);
+    await expect(page.getByRole("alert")).toContainText(error);
+  }
+});
+
+test("a video dropped on the photo screen opens the video screen", async ({ page }) => {
+  await page.goto("/#/image");
+  const dataTransfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["no video"], "clip.mp4", { type: "video/mp4" }));
+    return transfer;
+  });
+  await page.dispatchEvent("header", "drop", { dataTransfer });
+  await expect(page).toHaveTitle("Video · FogFi");
+  await expect(page.getByRole("alert")).toContainText("cannot open the video");
+});
+
+test("the camera starts with one click, but not when going back", async ({ page }) => {
+  await page.addInitScript(() => {
+    const counts = Object.assign(window, { requests: 0 });
+    navigator.mediaDevices.getUserMedia = async () => {
+      counts.requests++;
+      throw new DOMException("test", "NotAllowedError");
+    };
+  });
+  const requests = () => page.evaluate(() => (window as unknown as { requests: number }).requests);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Live camera" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  const first = await requests();
+  expect(first).toBeGreaterThan(0);
+  await page.goBack();
+  await expect(startHeading(page)).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("button", { name: "Start camera" })).toBeVisible();
+  expect(await requests()).toBe(first);
+});
+
+test("the keyboard moves into a panel and back", async ({ page }) => {
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Settings" });
+  await button.press("Enter");
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeFocused();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+});
+
+test("old and unknown addresses still work", async ({ page }) => {
   await page.goto("/#/nowhere");
-  await expect(page.getByRole("heading", { level: 1, name: "FogFi" })).toBeVisible();
-});
-
-test("the About page shows the Rust engine's version", async ({ page }) => {
+  await expect(startHeading(page)).toBeVisible();
+  await page.goto("/#/settings");
+  await expect(page.getByRole("complementary", { name: "Settings" })).toBeVisible();
   await page.goto("/#/about");
   await expect(page.getByTestId("engine-version")).toHaveText(/^\d+\.\d+\.\d+$/);
 });

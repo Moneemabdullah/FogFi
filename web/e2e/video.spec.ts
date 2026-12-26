@@ -130,7 +130,7 @@ async function inspect(page: Page, video: Buffer) {
 
 function choose(page: Page, buffer: Buffer, name = "foggy road.mp4") {
   return page
-    .getByLabel("Choose a video")
+    .getByLabel(/^Choose (a|another) video/)
     .setInputFiles({ name, mimeType: name.endsWith("webm") ? "video/webm" : "video/mp4", buffer });
 }
 
@@ -374,7 +374,7 @@ test("leaving or choosing another video cancels and frees everything", async ({ 
 
   await button(page, "Process again").click();
   await expect.poll(() => processedFrames(page)).toBeGreaterThan(0);
-  await page.getByRole("link", { name: "About" }).click();
+  await page.getByRole("link", { name: "Start over" }).click();
   await expect.poll(() => openResources(page)).toEqual({ urls: 0, workers: 0 });
   await expect.poll(() => storedFiles(page)).toEqual([]);
   expect(errors).toEqual([]);
@@ -514,7 +514,7 @@ test("without WebCodecs the video is recorded with the right length", async ({ p
   for (const [i, time] of after.times.entries()) {
     expect(Math.abs(time - after.blocks[i] * 0.2)).toBeLessThan(0.6);
   }
-  await page.getByRole("link", { name: "About" }).click();
+  await page.getByRole("link", { name: "Start over" }).click();
   await expect.poll(() => openResources(page)).toEqual({ urls: 0, workers: 0 });
   await expect.poll(() => storedFiles(page)).toEqual([]);
   expect(errors).toEqual([]);

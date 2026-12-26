@@ -18,6 +18,7 @@ interface Frame {
   height: number;
   mode: string;
   continues: boolean;
+  live: boolean;
 }
 
 /** What the tests see of the camera and the worker. Filled by `watch`. */
@@ -71,13 +72,14 @@ async function watch(page: Page) {
         this.addEventListener("message", () => probe.waiting--);
       }
       postMessage(request: any, transfer: any) {
-        const { image, settings, continues } = request;
+        const { image, settings, continues, live } = request;
         probe.frames.push({
           at: performance.now(),
           width: image.width,
           height: image.height,
           mode: settings.mode,
           continues,
+          live,
         });
         probe.mostWaiting = Math.max(probe.mostWaiting, ++probe.waiting);
         if (probe.delay) setTimeout(() => super.postMessage(request, transfer), probe.delay);
@@ -165,10 +167,10 @@ test("shows and measures the live picture, then Stop switches everything off", a
     [true, true, false],
   );
 
-  // The result is on the screen without scrolling, even if the menu gets another row.
+  // The result is on the screen without scrolling.
   const box = (await enhanced.boundingBox())!;
   expect(box.y).toBeGreaterThan(0);
-  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height - 50);
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   await expectNoSidewaysScroll(page);
   await page.screenshot({ path: info.outputPath("running.png"), fullPage: true });
 
@@ -187,12 +189,12 @@ test("shows and measures the live picture, then Stop switches everything off", a
 test("leaving the screen switches the camera off", async ({ page }) => {
   await openScreen(page);
   await start(page);
-  await page.getByRole("link", { name: "About" }).click();
-  await expect(page.getByRole("heading", { name: "About FogFi" })).toBeVisible();
+  await page.getByRole("link", { name: "Start over" }).click();
+  await expect(page.getByRole("heading", { name: /^Remove fog/ })).toBeVisible();
   await expectAllClosed(page);
 });
 
-for (const leave of ["Stop", "About"]) {
+for (const leave of ["Stop", "Start over"]) {
   test(`permission that arrives after ${leave} switches the camera off again`, async ({
     page,
   }) => {
@@ -208,7 +210,7 @@ for (const leave of ["Stop", "About"]) {
     await startButton(page).click();
     await expect(page.getByRole("status")).toContainText("allow FogFi to use it");
     if (leave === "Stop") await stopButton(page).click();
-    else await page.getByRole("link", { name: "About" }).click();
+    else await page.getByRole("link", { name: "Start over" }).click();
 
     await page.evaluate(() => window.allow());
     await expect.poll(() => trackStates(page)).toHaveLength(1);
@@ -226,6 +228,7 @@ test("never queues frames and keeps to the frame limit", async ({ page }) => {
   const rate = (frames.length - 1) / seconds;
   expect(rate).toBeLessThan(5.5);
   expect(rate).toBeGreaterThan(3);
+  expect(frames.every((frame) => frame.live)).toBe(true);
   expect(frames[0].continues).toBe(false);
   expect(frames.slice(1).every((frame) => frame.continues)).toBe(true);
 });
@@ -276,7 +279,8 @@ test("mode, resolution and frame limit apply at once and are shared", async ({ p
   expect((await frameCount(page)) - from).toBeLessThanOrEqual(12);
   expect(await trackStates(page)).toEqual(["live"]); // the camera was not opened again
 
-  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Settings" }).click();
+  expect(await trackStates(page)).toEqual(["live"]); // the camera keeps running
   await expect(page.getByRole("radio", { name: "Balanced" })).toBeChecked();
   await expect(page.getByLabel("Camera frame limit")).toHaveValue("5");
 });
@@ -431,8 +435,8 @@ for (const [secure, text] of [
     await startButton(page).click();
     await expect(page.getByRole("alert")).toContainText(text);
     // Leaving must not fail either.
-    await page.getByRole("link", { name: "About" }).click();
-    await expect(page.getByRole("heading", { name: "About FogFi" })).toBeVisible();
+    await page.getByRole("link", { name: "Start over" }).click();
+    await expect(page.getByRole("heading", { name: /^Remove fog/ })).toBeVisible();
   });
 }
 

@@ -36,7 +36,7 @@ belong only to your computer: do not commit them.
 
 ## Check it
 
-1. Open the website and look at the About page: it must show the engine version.
+1. Open the website and open **About** in the header: it must show the engine version.
 2. Process a photo, and start the camera on a phone.
 3. If you still see the old version, close all FogFi tabs and open it again.
 

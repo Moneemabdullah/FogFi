@@ -12,9 +12,8 @@ export function About() {
 
   return (
     <>
-      <h1>About FogFi</h1>
       <section className="panel">
-        <h2>How it works</h2>
+        <h3>How it works</h3>
         <ol>
           <li>
             <strong>Dark channel:</strong> clear scenes nearly always have something dark
@@ -42,7 +41,7 @@ export function About() {
         <p>FogFi uses classical image processing, not artificial intelligence.</p>
       </section>
       <section className="panel">
-        <h2>Limits</h2>
+        <h3>Limits</h3>
         <ul>
           <li>Detail that is completely hidden by fog cannot be recovered.</li>
           <li>Sunsets, deep blue skies and structured clouds can turn too dark.</li>
@@ -52,11 +51,12 @@ export function About() {
         <p>FogFi improves pictures. Do not rely on it for driving or navigation.</p>
       </section>
       <section className="panel">
-        <h2>Privacy</h2>
+        <h3>Privacy</h3>
         <p>
           Images, videos and camera frames stay on your device. The camera works only over
           HTTPS or on localhost, a rule set by browsers.
         </p>
+        <p>The example photo is from Unsplash, by way of Wikimedia Commons (CC0).</p>
       </section>
       <p className="muted">
         Engine version: <span data-testid="engine-version">{engine}</span>

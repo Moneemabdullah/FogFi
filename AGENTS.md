@@ -71,7 +71,7 @@ force-push. Never commit `.env` files, tokens or private keys.
   when finished, and wait for a result before sending the next frame. The pixels are
   moved: the `ImageData` that you pass in is empty afterwards.
 - **Pass `continues: true`** for every video or camera frame except the first. It
-  prevents flicker.
+  prevents flicker. Pass `live: true` where the result must keep up with a camera.
 - **Limit memory.** Never load a whole video, never queue camera frames, and free
   object URLs, canvases, workers and camera tracks.
 - **Nothing is uploaded.** Do not add analytics, fonts or scripts from other websites.
@@ -84,13 +84,17 @@ force-push. Never commit `.env` files, tokens or private keys.
 
 ## Changing the design
 
-A new design is planned. Replace `web/src/pages/`, `CompareSlider.tsx`, `App.tsx` and the
-CSS files as needed. Keep `engine/`, `video/`, `camera/` and the other files in
+The design is light: white, near-black and lime. The colours are at the top of
+`web/src/styles.css`. There is no menu: the start screen opens every file, and Settings
+and About open beside the current screen. Change `web/src/pages/`, `CompareSlider.tsx`,
+`App.tsx`, `SidePanel.tsx` and the CSS files as needed. Keep `engine/`, `video/`, `camera/` and the other files in
 `images/`: they contain no design, and their behaviour is tested.
 
 The screen tests find elements by their visible names, such as the button "Remove fog",
 and by `data-testid`. Keep these names, or change the tests in the same commit. Every
-page must work at 375 pixels width and with the keyboard.
+page must work at 375 pixels width and with the keyboard. The start screen and an open
+photo must fit the window without scrolling. The start text is also in `web/index.html`,
+for search engines: change both.
 
 ## Testing
 

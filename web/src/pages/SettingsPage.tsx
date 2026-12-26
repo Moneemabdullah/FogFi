@@ -19,7 +19,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <h1>Settings</h1>
       <p className="muted">Changes apply at once and are remembered on this device.</p>
 
       <fieldset className="panel">
@@ -133,7 +132,8 @@ function Slider({
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <output htmlFor={id}>{settings[name]}</output>
+      {/* Not an <output>: screen readers would announce every step twice. */}
+      <span>{settings[name]}</span>
       <input
         id={id}
         type="range"

@@ -26,7 +26,7 @@ Values are between 0 and 1.
 flowchart LR
     I[Foggy picture] --> D[1 Dark channel] --> A[2 Atmospheric light]
     A --> T[3 Transmission] --> G[4 Guided filter] --> P[Sky protection]
-    P --> R[5 Reconstruction] --> C[6 CLAHE] --> O[Clear picture]
+    P --> R[5 Reconstruction] --> C[6 CLAHE] --> E[7 Detail] --> O[Clear picture]
 ```
 
 ## 1. Dark channel
@@ -77,7 +77,13 @@ therefore looks for areas that are
 - **bright:** nearly as bright as the fog, and
 - **grey or blue:** compared with the fog, neither red nor green is stronger than blue.
 
-There, `t` is raised towards 1 and step 6 adds no contrast. A smooth area hides no
+Dense fog around a car's headlights has the same three properties. Protecting it would
+hide the car, so nothing is protected
+
+- **close to a detail,** even a faint one, or
+- **if nothing in the picture is dark:** then there is fog everywhere.
+
+In the areas that remain, `t` is raised towards 1 and step 6 adds no contrast. A smooth area hides no
 detail, so little is lost. The search uses a copy of at most 160 pixels, and a guided
 filter aligns the result with the objects in front of the sky.
 
@@ -99,10 +105,27 @@ changes only the brightness, so colours do not shift. "DCP only" skips this step
 Where less than half of the light passes the fog, the contrast is raised less, because
 little but noise is left there.
 
+## 7. Detail
+
+Fog removal amplifies faint shapes, but also camera noise and the squares of JPEG
+files. Two guided filters tell them apart:
+
+```
+calm = the picture without its finest, weakest differences (noise)
+flat = the picture without its shapes
+result = calm + 2 · (calm − flat)
+```
+
+The more fog was removed, the more of this change is used, so clear areas keep their
+fine texture. "DCP only" skips this step too.
+
+Live pictures have to keep up with the camera. For them, `flat` is calculated on a copy
+of 240 pixels, and the noise stays. Photos and video files get the full version.
+
 ## Fast, Balanced and Quality
 
 Fog changes slowly across a picture. Steps 1 to 4 can therefore work on a smaller
-copy, and only step 5 and 6 need the full size.
+copy, and only the later steps need the full size.
 
 | Mode | Longest side of the copy | Difference to Quality |
 |---|---|---|
@@ -134,7 +157,9 @@ these values turned dense fog blue and noisy, so FogFi uses gentler ones.
 
 - **Sky, snow and white walls** are protected if they are smooth and grey or blue.
   Clouds with much structure, sunsets and deep blue skies can still become too dark.
-- **Pale, smooth objects in dense fog** look like sky. More fog stays on them.
+- **Pale, smooth objects in dense fog** can look like sky. More fog stays on them. This
+  can happen when something dark, such as a car's bonnet, is also in the picture.
+- **A hazy landscape without anything dark** gets no sky protection.
 - **Very dense fog** destroys detail. No method of this kind can bring back what the
   camera never recorded. Such areas can look blue and grainy.
 - **The fog colour** is less accurate if no distant haze is visible.

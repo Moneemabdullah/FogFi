@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isVideo, useFileDrop, type ScreenProps } from "../files";
 import { keepScreenOn } from "../keepScreenOn";
 import { useSettings } from "../settings";
 import type { Progress, SavedVideo, VideoJob, VideoPlan } from "../video/types";
@@ -23,7 +24,7 @@ const loadVideoCode = () => import("../video");
 
 const NO_PROGRESS: Progress = { time: 0, frames: 0, elapsed: 0 };
 
-export function VideoPage() {
+export function VideoPage({ incoming, open }: ScreenProps) {
   const { settings } = useSettings();
   const [phase, setPhase] = useState<Phase>("empty");
   const [source, setSource] = useState<Source | null>(null);
@@ -54,14 +55,15 @@ export function VideoPage() {
     freeSource.current();
     freeResult.current();
   }
-  useEffect(() => cleanUp, []);
+  useEffect(() => {
+    if (incoming instanceof File) void choose(incoming);
+    return cleanUp;
+  }, []);
 
   const active = phase === "working" || phase === "finishing";
   useEffect(() => (active ? keepScreenOn() : undefined), [active]);
 
-  async function choose(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return; // the file dialog was cancelled
+  async function choose(file: File) {
     cleanUp();
     const current = visit.current;
     // The address lets the browser play the file from the disk, without loading it whole.
@@ -185,27 +187,79 @@ export function VideoPage() {
   }
 
   const running = phase === "working" || phase === "paused" || phase === "finishing";
+  const dragging = useFileDrop((files) => {
+    if (running) return; // a stray file must not end a long job
+    if (files.length !== 1) setError("Drop one video at a time.");
+    else if (isVideo(files[0])) void choose(files[0]);
+    else open(files[0]);
+  });
   const duration = plan?.duration ?? null;
   const share = duration ? Math.min(1, progress.time / duration) : null;
   const speed = progress.elapsed > 0 ? progress.frames / progress.elapsed : 0;
 
   return (
-    <>
-      <h1>Video</h1>
-      <p className="muted">
-        Remove fog from a video file and save the result. The video stays on your device.
-      </p>
+    <div className={source ? "workspace" : "workspace empty"}>
+      <h1 className={source ? "hidden-title" : ""}>Video</h1>
 
-      <section className="panel" aria-label="Video file">
-        <label className="field">
-          Choose a video
-          <input ref={input} type="file" accept="video/*,.mkv,.mov" onChange={choose} />
+      {source && (
+        <div className={`picture video-previews${running ? " running" : result ? " finished" : ""}`}>
+          <figure className="video-original">
+            <figcaption>Original</figcaption>
+            {/* While processing, the canvas shows the frame that belongs to the result. */}
+            {playable ? (
+              <video
+                ref={player}
+                src={source.url}
+                controls
+                playsInline
+                preload="auto"
+                aria-label="Original video"
+                hidden={running}
+                onError={() => setPlayable(false)}
+              />
+            ) : (
+              !running && (
+                <p className="muted">This browser cannot play the original here.</p>
+              )
+            )}
+            <canvas ref={original} role="img" aria-label="Original frame" hidden={!running} />
+          </figure>
+          <figure hidden={!running && !result}>
+            <figcaption>Fog removed</figcaption>
+            {result && (
+              <video
+                src={result.url}
+                controls
+                playsInline
+                preload="auto"
+                aria-label="Enhanced video"
+              />
+            )}
+            <canvas ref={enhanced} role="img" aria-label="Enhanced frame" hidden={!running} />
+          </figure>
+        </div>
+      )}
+
+      <div className="controls">
+      <section className={`panel${dragging ? " over" : ""}`} aria-label="Video file">
+        {source && <h2 className="file-name">{source.file.name}</h2>}
+        <label className="field video-file">
+          {source ? "Choose another video" : "Choose a video"}
+          <input
+            ref={input}
+            type="file"
+            accept="video/*,.mkv,.mov"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void choose(file); // otherwise the file dialog was cancelled
+            }}
+          />
           <small>
             MP4 and WebM work in most browsers.
             {running && " Choosing another video ends the current one."}
           </small>
         </label>
-        {plan && (
+        {plan && !running && phase !== "done" && (
           <dl className="stats">
             <Stat label="Result size" value={`${plan.width} × ${plan.height} pixels`} />
             <Stat label="Length" value={duration === null ? "unknown" : formatTime(duration)} />
@@ -235,7 +289,7 @@ export function VideoPage() {
             <button
               ref={mainButton}
               type="button"
-              className="primary"
+              className={result ? "" : "primary"}
               aria-disabled={phase === "finishing"}
               onClick={mainAction}
             >
@@ -249,6 +303,11 @@ export function VideoPage() {
                       ? "Process again"
                       : "Remove fog"}
             </button>
+            {result && (
+              <a className="button primary video-download" href={result.url} download={result.name}>
+                Download {result.name} ({formatSize(result.size)})
+              </a>
+            )}
             {(phase === "working" || phase === "paused") && (
               <button type="button" onClick={stop}>
                 Stop
@@ -291,52 +350,8 @@ export function VideoPage() {
           </dl>
         </section>
       )}
-
-      {source && (
-        <div className="video-previews">
-          <figure>
-            <figcaption>Original</figcaption>
-            {/* While processing, the canvas shows the frame that belongs to the result. */}
-            {playable ? (
-              <video
-                ref={player}
-                src={source.url}
-                controls
-                playsInline
-                preload="auto"
-                aria-label="Original video"
-                hidden={running}
-                onError={() => setPlayable(false)}
-              />
-            ) : (
-              !running && (
-                <p className="muted">This browser cannot play the original here.</p>
-              )
-            )}
-            <canvas ref={original} role="img" aria-label="Original frame" hidden={!running} />
-          </figure>
-          <figure hidden={!running && !result}>
-            <figcaption>Fog removed</figcaption>
-            {result && (
-              <video
-                src={result.url}
-                controls
-                playsInline
-                preload="auto"
-                aria-label="Enhanced video"
-              />
-            )}
-            <canvas ref={enhanced} role="img" aria-label="Enhanced frame" hidden={!running} />
-          </figure>
-        </div>
-      )}
-
-      {result && (
-        <a className="button primary video-download" href={result.url} download={result.name}>
-          Download {result.name} ({formatSize(result.size)})
-        </a>
-      )}
-    </>
+      </div>
+    </div>
   );
 }
 

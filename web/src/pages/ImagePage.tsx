@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FogEngine } from "../engine/FogEngine";
+import { isVideo, useFileDrop, type ScreenProps } from "../files";
 import { CompareSlider } from "../images/CompareSlider";
 import {
   PHOTO_TYPES,
@@ -11,7 +12,7 @@ import {
   toPng,
   type Photo,
 } from "../images/openPhoto";
-import { useSettings } from "../settings";
+import { RANGES, useSettings } from "../settings";
 import "./ImagePage.css";
 
 interface Result {
@@ -26,16 +27,19 @@ interface Result {
  */
 let lastFile: File | null = null;
 
-export function ImagePage() {
+/** Waits this long, in milliseconds, for a slider to stop before starting again. */
+const SLIDER_PAUSE = 150;
+
+export function ImagePage({ incoming, open }: ScreenProps) {
   const { settings, update } = useSettings();
-  const [file, setFile] = useState(lastFile);
+  const [file, setFile] = useState(incoming instanceof File ? incoming : lastFile);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [opening, setOpening] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
-  const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const started = useRef<Photo | null>(null); // the photo of the latest run
   const { downloading, download } = useDownload(setError);
 
   // A result belongs to one photo. Do not show it with the next one.
@@ -73,14 +77,19 @@ export function ImagePage() {
     let active = true; // false when something newer has started
     setError("");
     setRemoving(true);
+    const pause = started.current === photo ? SLIDER_PAUSE : 0;
+    started.current = photo;
+    let engine: FogEngine | null = null;
     // One engine per run: WebAssembly memory never shrinks, so an idle engine
     // would keep hundreds of megabytes after a large photo.
-    const engine = new FogEngine();
-    const removeFog = async () => engine.process(readPixels(photo.canvas), settings);
+    const removeFog = async () => {
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      if (!active) return;
+      engine = new FogEngine();
+      const { image, milliseconds } = await engine.process(readPixels(photo.canvas), settings);
+      if (active) setResult({ photo, canvas: toCanvas(image), milliseconds });
+    };
     removeFog()
-      .then(({ image, milliseconds }) => {
-        if (active) setResult({ photo, canvas: toCanvas(image), milliseconds });
-      })
       .catch((reason: Error) => {
         if (!active) return;
         console.warn("Fog removal failed:", reason);
@@ -88,12 +97,12 @@ export function ImagePage() {
         setError("The fog could not be removed. Choose the photo again, or try a smaller one.");
       })
       .finally(() => {
-        engine.dispose();
+        engine?.dispose();
         if (active) setRemoving(false);
       });
     return () => {
       active = false;
-      engine.dispose(); // stops outdated work at once
+      engine?.dispose(); // stops outdated work at once
     };
   }, [photo, settings]);
 
@@ -101,147 +110,141 @@ export function ImagePage() {
   useEffect(() => () => void (photo && freeCanvas(photo.canvas)), [photo]);
   useEffect(() => () => void (result && freeCanvas(result.canvas)), [result]);
 
-  // The whole window accepts a photo. Otherwise the browser would leave FogFi
-  // and open the file if the user misses the marked area.
-  useEffect(() => {
-    // Leaves other drags alone, such as selected text.
-    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
-    const onDragOver = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      setDragging(true);
-    };
-    const onDragLeave = (event: DragEvent) => {
-      if (!event.relatedTarget) setDragging(false); // left the window
-    };
-    const onDrop = (event: DragEvent) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      setDragging(false);
-      const files = event.dataTransfer?.files;
-      if (files?.length === 1) setFile(files[0]);
-      else setError("Drop one JPG, PNG or WebP photo from your device.");
-    };
-    addEventListener("dragover", onDragOver);
-    addEventListener("dragleave", onDragLeave);
-    addEventListener("drop", onDrop);
-    return () => {
-      removeEventListener("dragover", onDragOver);
-      removeEventListener("dragleave", onDragLeave);
-      removeEventListener("drop", onDrop);
-    };
-  }, []);
+  const dragging = useFileDrop((files) => {
+    if (files.length !== 1) setError("Drop one JPG, PNG or WebP photo from your device.");
+    else if (isVideo(files[0])) open(files[0]);
+    else setFile(files[0]);
+  });
 
   const status = opening ? "Opening the photo…" : removing ? "Removing fog…" : current ? "Done." : "";
   const scaled = photo && photo.originalWidth !== photo.canvas.width;
 
   return (
-    <>
-      <h1>Image</h1>
-      <p className="muted">Remove fog from a photo. It never leaves your device.</p>
-
-      <section className={`panel drop-zone${dragging ? " over" : ""}`} aria-label="Choose a photo">
-        <button type="button" className="primary" onClick={() => input.current?.click()}>
-          {photo ? "Choose another photo" : "Choose a photo"}
-        </button>
-        <input
-          ref={input}
-          type="file"
-          hidden
-          accept={PHOTO_TYPES}
-          onChange={(event) => {
-            const chosen = event.target.files?.[0];
-            if (chosen) setFile(chosen);
-            // Otherwise choosing the same file again would do nothing.
-            event.target.value = "";
-          }}
-        />
-        <p className="muted">or drop a JPG, PNG or WebP here</p>
-      </section>
-
-      {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
-      )}
-
-      <fieldset className="panel">
-        <legend>Method</legend>
-        <div className="choices">
-          <label className="choice">
-            <input
-              type="radio"
-              name="method"
-              checked={!settings.clahe}
-              onChange={() => update({ clahe: false })}
-            />
-            <span>
-              <strong>DCP only</strong>
-              <small>Removes fog</small>
-            </span>
-          </label>
-          <label className="choice">
-            <input
-              type="radio"
-              name="method"
-              checked={settings.clahe}
-              onChange={() => update({ clahe: true })}
-            />
-            <span>
-              <strong>DCP + CLAHE</strong>
-              <small>Also raises contrast</small>
-            </span>
-          </label>
-        </div>
-      </fieldset>
-
-      {/* Always on the page, because screen readers only announce changes. */}
-      <div className={status && "notice progress"} role="status">
-        {status}
-        {/* Without a value, the bar moves to show that the work is not finished. */}
-        {status && <progress value={busy ? undefined : 1} aria-label="Progress" />}
-      </div>
+    <div className={photo ? "workspace" : "workspace empty"}>
+      <h1 className={photo ? "hidden-title" : ""}>Image</h1>
 
       {photo && (
-        <section className="panel" aria-label="Result" aria-busy={busy}>
-          <h2 className="file-name">{photo.name}</h2>
-          {scaled && (
-            <p>
-              This photo has {size(photo.originalWidth, photo.originalHeight)}. FogFi scaled it
-              down to {size(photo.canvas.width, photo.canvas.height)} to save memory. The download
-              has this smaller size.
-            </p>
+        <div className="picture">
+          {current ? (
+            <CompareSlider original={photo.canvas} enhanced={current.canvas} />
+          ) : (
+            <p className="muted">{busy && "One moment…"}</p>
           )}
-          {current && (
-            <>
-              <CompareSlider original={photo.canvas} enhanced={current.canvas} />
-              <dl className="stats">
-                <div>
-                  <dt>Processing time</dt>
-                  <dd data-testid="time">{duration(current.milliseconds)}</dd>
-                </div>
-                <div>
-                  <dt>Dimensions</dt>
-                  <dd data-testid="dimensions">
-                    {size(photo.canvas.width, photo.canvas.height)}
-                  </dd>
-                </div>
-              </dl>
-              <div className="actions">
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => download(current.canvas, downloadName(photo.name))}
-                >
-                  {downloading ? "Creating the PNG…" : "Download PNG"}
-                </button>
-              </div>
-            </>
-          )}
-        </section>
+        </div>
       )}
-    </>
+
+      <div className="controls" aria-busy={busy}>
+        {photo && <h2 className="file-name">{photo.name}</h2>}
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
+        {/* Always on the page, because screen readers only announce changes. */}
+        <div className="progress muted" role="status">
+          {status}
+          {/* Without a value, the bar moves to show that the work is not finished. */}
+          {busy && <progress aria-label="Progress" />}
+        </div>
+
+        {photo && (
+          <fieldset>
+            <legend className="hidden-title">Adjust</legend>
+            <label className="field">
+              Strength
+              <span>{Math.round(settings.omega * 100)} %</span>
+              <input
+                type="range"
+                {...RANGES.omega}
+                value={settings.omega}
+                onChange={(event) => update({ omega: Number(event.target.value) })}
+              />
+            </label>
+            <div className="choices">
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="method"
+                  checked={!settings.clahe}
+                  onChange={() => update({ clahe: false })}
+                />
+                <span>
+                  <strong>DCP only</strong>
+                  <small>Removes fog</small>
+                </span>
+              </label>
+              <label className="choice">
+                <input
+                  type="radio"
+                  name="method"
+                  checked={settings.clahe}
+                  onChange={() => update({ clahe: true })}
+                />
+                <span>
+                  <strong>DCP + CLAHE</strong>
+                  <small>Also raises contrast</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        )}
+
+        {scaled && (
+          <p className="muted">
+            This photo has {size(photo.originalWidth, photo.originalHeight)}. The result is
+            smaller, to save memory.
+          </p>
+        )}
+        {photo && current && (
+          <>
+            <dl className="stats">
+              <div>
+                <dt>Processing time</dt>
+                <dd data-testid="time">{duration(current.milliseconds)}</dd>
+              </div>
+              <div>
+                <dt>Dimensions</dt>
+                <dd data-testid="dimensions">{size(photo.canvas.width, photo.canvas.height)}</dd>
+              </div>
+            </dl>
+            <button
+              type="button"
+              className="primary half"
+              disabled={busy}
+              onClick={() => download(current.canvas, downloadName(photo.name))}
+            >
+              {downloading ? "Creating the PNG…" : "Download PNG"}
+            </button>
+          </>
+        )}
+
+        <section
+          className={`drop-zone${photo ? " half" : " panel"}${dragging ? " over" : ""}`}
+          aria-label="Choose a photo"
+        >
+          <button
+            type="button"
+            className={photo ? "" : "primary large"}
+            onClick={() => input.current?.click()}
+          >
+            {photo ? "New photo" : "Choose a photo"}
+          </button>
+          <input
+            ref={input}
+            type="file"
+            hidden
+            accept={PHOTO_TYPES}
+            onChange={(event) => {
+              const chosen = event.target.files?.[0];
+              if (chosen) setFile(chosen);
+              // Otherwise choosing the same file again would do nothing.
+              event.target.value = "";
+            }}
+          />
+          <p className="muted drop-hint">or drop a JPG, PNG or WebP</p>
+        </section>
+      </div>
+    </div>
   );
 }
 

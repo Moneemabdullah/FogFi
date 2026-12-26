@@ -4,9 +4,17 @@ All numbers were measured on 24 December 2026 on one laptop: Intel Core i7-10810
 14 GB of usable memory, Linux, Chrome 152. **No phone has been measured yet.** Phones
 are often slower; the Live Camera screen shows the real speed of your device.
 
-**These numbers are older than sky protection,** which was added on 26 December 2026
-and makes each frame slower. In a first comparison on the same, busy laptop it added
-about 10 to 40 %. Measure again with `npm run bench -- --chrome` on an idle computer.
+**These numbers are older than sky protection and the detail step,** which were added
+on 26 December 2026. Both make each frame slower. A first comparison on the same, busy
+laptop in Node.js, Balanced mode, median:
+
+| Size | Before the detail step | Live camera | Photo or video file |
+|---|---|---|---|
+| 640 × 360 | 28 ms | 41 ms | 71 ms |
+| 1280 × 720 | 63 ms | 107 ms | 234 ms |
+| 3264 × 2448 | 434 ms | not used | 957 ms |
+
+Measure again with `npm run bench -- --chrome` on an idle computer.
 
 ## Time for one frame
 

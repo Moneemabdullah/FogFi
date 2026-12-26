@@ -3,15 +3,74 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a1628" />
+    <meta name="theme-color" content="#f6f7f3" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="description" content="Removes fog, haze and mist from images, videos and the live camera, on your device." />
-    <title>FogFi: Real-Time Fog Removal System</title>
+    <title>Remove Fog from Photos and Videos Online, Free | FogFi</title>
+    <meta name="description" content="Remove fog, haze and mist from photos, videos and your live camera. Free, with no account, and private: everything runs in your browser and nothing is uploaded." />
+    <!-- For search engines and for links shared in chats. They need the full address. -->
+    <link rel="canonical" href="https://fogfi.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FogFi" />
+    <meta property="og:url" content="https://fogfi.vercel.app/" />
+    <meta property="og:title" content="Remove fog from photos, videos and your live camera" />
+    <meta property="og:description" content="Free and private: everything runs in your browser and nothing is uploaded." />
+    <meta property="og:image" content="https://fogfi.vercel.app/social.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Mountains, half in haze and half clear" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Data, not a script: the Content-Security-Policy allows it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "FogFi",
+        "url": "https://fogfi.vercel.app/",
+        "image": "https://fogfi.vercel.app/social.jpg",
+        "description": "Remove fog, haze and mist from photos, videos and your live camera. Free, with no account, and private: everything runs in your browser and nothing is uploaded.",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript and WebAssembly",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Search engines can read this without running the app, which replaces it when it
+         starts. Keep the text the same as in src/pages/StartPage.tsx: a test compares them. -->
+    <div id="root">
+      <header>
+        <a class="brand" href="/">
+          <img src="/icon.svg" alt="" width="32" height="32" />
+          FogFi
+        </a>
+      </header>
+      <main>
+        <div class="start">
+          <div class="start-text">
+            <h1>Remove fog from photos, videos and your <mark>live camera</mark></h1>
+            <p class="muted">Free and private: your pictures never leave this device.</p>
+          </div>
+          <ul class="uses">
+            <li>
+              <h2>Photos</h2>
+              <p class="muted">Open a JPG, PNG or WebP, compare before and after, and save a PNG.</p>
+            </li>
+            <li>
+              <h2>Videos</h2>
+              <p class="muted">Clear every frame and save an MP4 or WebM, in most browsers with sound.</p>
+            </li>
+            <li>
+              <h2>Live camera</h2>
+              <p class="muted">See through fog as it happens, with a webcam or phone camera.</p>
+            </li>
+          </ul>
+        </div>
+      </main>
+    </div>
+    <noscript>FogFi needs JavaScript to remove fog.</noscript>
     <script type="module" src="/src/main.tsx"></script>
     <script type="module" src="/src/registerServiceWorker.ts"></script>
   </body>

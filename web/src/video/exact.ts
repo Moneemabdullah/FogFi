@@ -12,6 +12,7 @@ import {
   NullTarget,
   Output,
   QTFF,
+  QUALITY_VERY_HIGH,
   WEBM,
   WebMOutputFormat,
   type ConversionVideoOptions,
@@ -48,6 +49,8 @@ function prepare(
       fit: "fill",
       // MP4 players everywhere know H.264. WebM uses what the browser can encode.
       codec: extension === "mp4" ? "avc" : undefined,
+      // Lower values blur the faint shapes that fog removal brings back.
+      bitrate: QUALITY_VERY_HIGH,
       // Turns the pixels of a rotated phone video instead of only marking it as rotated.
       allowTransformationMetadata: false,
       process,
