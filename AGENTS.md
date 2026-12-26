@@ -106,5 +106,5 @@ page must work at 375 pixels width and with the keyboard.
 
 ## Known limits
 
-Not tested yet: Safari, real phones and real cameras. Skies can turn too dark, and very
-dense fog can look blue and grainy. [docs/testing.md](docs/testing.md) has the list.
+Not tested yet: Safari, real phones and real cameras. Sunsets and deep
+blue skies can turn too dark, and very dense fog can look blue and grainy. [docs/testing.md](docs/testing.md) has the list.

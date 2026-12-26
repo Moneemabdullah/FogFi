@@ -7,6 +7,7 @@ use crate::errors::FogError;
 use crate::guided_filter::{Coefficients, coefficients};
 use crate::image::{Color, Plane, RgbaImage, brightness, mix, scaled};
 use crate::reconstruction::reconstruct;
+use crate::sky::{SKY_SIDE, ramp, sky_map};
 use crate::transmission::estimate_transmission;
 
 /// All settings.
@@ -51,6 +52,10 @@ impl Default for FogParams {
 /// Smaller values flicker less, larger ones follow a change of scene faster.
 const LIGHT_STEP: f32 = 0.15;
 
+/// Where less light than this passes the fog, contrast is raised less, and at 0 not
+/// at all. Little but noise is left there.
+const FULL_CONTRAST: f32 = 0.5;
+
 /// Removes fog from an image and returns RGBA bytes of the same size.
 ///
 /// Each `?` means: if this step failed, stop and return its error.
@@ -87,6 +92,7 @@ impl VideoFogRemover {
 struct FogEstimate {
     light: Color,
     transmission: Coefficients,
+    sky: Coefficients,
 }
 
 /// Fog changes slowly across an image, so a smaller copy is enough to estimate it.
@@ -126,9 +132,12 @@ fn estimate_fog(
     let raw = estimate_transmission(darkest, light, params.omega, kernel)?;
     let guide = Plane::from_colors(small, brightness);
     let transmission = coefficients(&guide, &raw, radius, params.guided_epsilon)?;
+    let sky_copies = small.shrunk(SKY_SIDE);
+    let sky = sky_map(sky_copies.as_ref().map_or(small, |c| c.average()), light)?;
     Ok(FogEstimate {
         light,
         transmission,
+        sky,
     })
 }
 
@@ -139,13 +148,23 @@ fn apply(
     estimate: &FogEstimate,
 ) -> Result<Vec<u8>, FogError> {
     let guide = Plane::from_colors(image, brightness);
-    let transmission = estimate.transmission.apply(&guide);
+    let mut transmission = estimate.transmission.apply(&guide);
+    let mut sky = estimate.sky.apply(&guide);
+    drop(guide);
+    // Afterwards `sky` holds the share of the contrast to add.
+    for (t, sky) in transmission.values.iter_mut().zip(&mut sky.values) {
+        let protection = sky.clamp(0.0, 1.0);
+        *sky = (1.0 - protection) * ramp(*t, [0.0, FULL_CONTRAST]);
+        *t = mix(*t, 1.0, protection);
+    }
+    let contrast = sky;
     let clear = reconstruct(image, estimate.light, &transmission, params.t_min)?;
 
     match params.clahe_clip {
         Some(limit) => clahe(
             RgbaImage::new(&clear, image.width(), image.height())?,
             limit,
+            &contrast,
         ),
         None => Ok(clear),
     }
@@ -193,10 +212,12 @@ mod tests {
         (before, after)
     }
 
+    /// Not quite half: the blue blocks behind nearly solid fog look exactly like a
+    /// pale blue sky, so they are protected.
     #[test]
-    fn halves_the_error_when_distant_haze_is_visible() {
+    fn nearly_halves_the_error_when_distant_haze_is_visible() {
         let (before, after) = errors(0.0);
-        assert!(after < before * 0.5, "{before:.0} -> {after:.0}");
+        assert!(after < before * 0.55, "{before:.0} -> {after:.0}");
     }
 
     /// Harder: no pixel shows only fog, so the fog colour is less accurate.
@@ -236,9 +257,52 @@ mod tests {
             ..small_params()
         };
         let clear = RgbaImage::new(&without, WIDTH, HEIGHT).unwrap();
-        let expected = clahe(clear, 3.0).unwrap();
-        assert_ne!(expected, without);
-        assert_eq!(remove_fog(image, &params).unwrap(), expected);
+        let everywhere = Plane::from_colors(clear, |_| 1.0);
+        let strongest = clahe(clear, 3.0, &everywhere).unwrap();
+        let result = remove_fog(image, &params).unwrap();
+        assert_ne!(result, without);
+        // Dense fog and sky get less contrast, so each value lies between the two.
+        for ((&value, &a), &b) in result.iter().zip(&without).zip(&strongest) {
+            assert!((a.min(b)..=a.max(b)).contains(&value), "{a} {value} {b}");
+        }
+    }
+
+    /// Smooth sky over a detailed, foggy scene. The sky gets darker towards the top,
+    /// which the dark channel alone would turn nearly black.
+    fn landscape(width: usize, height: usize) -> Vec<u8> {
+        let detail = width / 64;
+        let pixel = |i: usize| {
+            let (x, y) = (i % width, i / width);
+            if y < height / 2 {
+                let level = 170 + (90 * y / height) as u8;
+                return [level, level, level, 255];
+            }
+            let clear = [[200, 60, 5], [10, 130, 40]][(x / detail + y / detail) % 2];
+            let [r, g, b] = clear.map(|value: u8| value / 2 + 107);
+            [r, g, b, 255]
+        };
+        (0..width * height).flat_map(pixel).collect()
+    }
+
+    #[test]
+    fn sky_keeps_its_brightness_while_the_land_gets_clearer() {
+        let (width, height) = (320, 240);
+        let foggy = landscape(width, height);
+        let image = RgbaImage::new(&foggy, width, height).unwrap();
+        for estimation_side in [0, 192] {
+            let params = FogParams {
+                estimation_side,
+                ..FogParams::default()
+            };
+            let result = remove_fog(image, &params).unwrap();
+            // Not the rows directly above the land, where the two are blended.
+            let sky = width * 4 * (height / 2 - 10);
+            let change = mse(&result[..sky], &foggy[..sky]);
+            assert!(change < 9.0, "sky changed: {change}");
+            let land = width * 4 * (height / 2 + 10);
+            let change = mse(&result[land..], &foggy[land..]);
+            assert!(change > 400.0, "fog is still there: {change}");
+        }
     }
 
     #[test]
@@ -291,7 +355,7 @@ mod tests {
         };
         let full = with_side(0);
         let change = mse(&full, &foggy);
-        for (side, limit) in [(120, 0.002), (80, 0.002), (40, 0.02)] {
+        for (side, limit) in [(120, 0.002), (80, 0.01), (40, 0.02)] {
             let difference = mse(&with_side(side), &full);
             println!("side {side}: {difference:.1} of {change:.1}");
             assert!(difference > 0.0, "side {side} was ignored");

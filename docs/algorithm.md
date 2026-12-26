@@ -25,8 +25,8 @@ Values are between 0 and 1.
 ```mermaid
 flowchart LR
     I[Foggy picture] --> D[1 Dark channel] --> A[2 Atmospheric light]
-    A --> T[3 Transmission] --> G[4 Guided filter]
-    G --> R[5 Reconstruction] --> C[6 CLAHE] --> O[Clear picture]
+    A --> T[3 Transmission] --> G[4 Guided filter] --> P[Sky protection]
+    P --> R[5 Reconstruction] --> C[6 CLAHE] --> O[Clear picture]
 ```
 
 ## 1. Dark channel
@@ -67,6 +67,20 @@ unnatural.
 The windows make `t` blocky, which would leave bright halos around objects. The guided
 filter smooths `t` but follows the edges of the original picture.
 
+### Sky protection
+
+Sky, snow and white walls contain nothing dark, so steps 1 to 3 mistake them for dense
+fog. They would become too dark, and camera noise would turn into blotches. FogFi
+therefore looks for areas that are
+
+- **smooth:** hardly any difference between neighbours,
+- **bright:** nearly as bright as the fog, and
+- **grey or blue:** compared with the fog, neither red nor green is stronger than blue.
+
+There, `t` is raised towards 1 and step 6 adds no contrast. A smooth area hides no
+detail, so little is lost. The search uses a copy of at most 160 pixels, and a guided
+filter aligns the result with the objects in front of the sky.
+
 ## 5. Reconstruction
 
 ```
@@ -81,6 +95,9 @@ differences into strong noise. `t_min` prevents that.
 Contrast Limited Adaptive Histogram Equalization raises the contrast separately in
 8 × 8 areas and blends between them. The clip limit keeps it from amplifying noise. It
 changes only the brightness, so colours do not shift. "DCP only" skips this step.
+
+Where less than half of the light passes the fog, the contrast is raised less, because
+little but noise is left there.
 
 ## Fast, Balanced and Quality
 
@@ -112,8 +129,9 @@ these values turned dense fog blue and noisy, so FogFi uses gentler ones.
 
 ## Known limits
 
-- **Sky, snow and white walls** have no dark pixels even without fog. They are
-  mistaken for fog and can become too dark or blotchy.
+- **Sky, snow and white walls** are protected if they are smooth and grey or blue.
+  Clouds with much structure, sunsets and deep blue skies can still become too dark.
+- **Pale, smooth objects in dense fog** look like sky. More fog stays on them.
 - **Very dense fog** destroys detail. No method of this kind can bring back what the
   camera never recorded. Such areas can look blue and grainy.
 - **The fog colour** is less accurate if no distant haze is visible.

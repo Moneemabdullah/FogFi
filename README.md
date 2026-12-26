@@ -19,9 +19,9 @@ be installed. It uses classical image processing, not neural networks.
 - **Settings:** Fast, Balanced and Quality mode, strength, contrast and more
 - **Offline:** can be installed and works without a network connection
 
-Known limits: very dense fog can take on a blue tint and look grainy, skies can turn
-too dark, and the fog colour is less accurate if no distant haze is visible. It has
-not been tried on phones or in Safari yet. Do not rely on it for driving.
+Known limits: very dense fog can take on a blue tint and look grainy, sunsets and
+deep blue skies can turn too dark, and the fog colour is less accurate if no distant
+haze is visible. It has not been tried on phones or in Safari yet. Do not rely on it for driving.
 
 ## Run it
 

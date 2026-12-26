@@ -32,6 +32,7 @@ knows nothing about React, files, videos or cameras, so it can be tested alone.
 |---|---|
 | `pipeline.rs` | Settings (`FogParams`) and the order of the steps; keeps the fog colour steady in videos |
 | `dark_channel.rs`, `atmospheric_light.rs`, `transmission.rs` | Estimate the fog |
+| `sky.rs` | Finds sky, snow and white walls, which are not fog |
 | `guided_filter.rs` | Aligns the estimate with the edges in the picture |
 | `reconstruction.rs` | Calculates the picture without fog |
 | `clahe.rs` | Raises the contrast |

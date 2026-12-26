@@ -45,7 +45,7 @@ export function About() {
         <h2>Limits</h2>
         <ul>
           <li>Detail that is completely hidden by fog cannot be recovered.</li>
-          <li>Sky, snow and other large white areas can be mistaken for fog.</li>
+          <li>Sunsets, deep blue skies and structured clouds can turn too dark.</li>
           <li>Very dense fog can leave a blue tint and grain.</li>
           <li>Speed depends on your device. Live video may be slow on some phones.</li>
         </ul>

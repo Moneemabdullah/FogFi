@@ -13,7 +13,7 @@
 use std::array;
 
 use crate::errors::FogError;
-use crate::image::{Blend, RgbaImage, brightness, mix, to_byte};
+use crate::image::{Blend, Plane, RgbaImage, brightness, mix, to_byte};
 
 /// Number of tiles in each direction.
 const TILES: usize = 8;
@@ -24,11 +24,15 @@ type Curve = [f32; 256];
 /// Raises local contrast and returns new RGBA bytes. Alpha stays unchanged.
 ///
 /// `clip_limit` is the contrast limit: 1 changes almost nothing, 2 is moderate.
-pub fn clahe(image: RgbaImage, clip_limit: f32) -> Result<Vec<u8>, FogError> {
+/// `share` tells how much of the change each pixel gets, 0 to 1.
+pub fn clahe(image: RgbaImage, clip_limit: f32, share: &Plane) -> Result<Vec<u8>, FogError> {
     if !(clip_limit >= 1.0 && clip_limit.is_finite()) {
         return Err(FogError::InvalidClipLimit(clip_limit));
     }
     let (width, height) = (image.width(), image.height());
+    if (width, height) != (share.width(), share.height()) {
+        return Err(FogError::SizeMismatch);
+    }
     let levels: Vec<u8> = image
         .colors()
         .map(|color| to_byte(brightness(color) * 255.0))
@@ -73,13 +77,18 @@ pub fn clahe(image: RgbaImage, clip_limit: f32) -> Result<Vec<u8>, FogError> {
                 curve[level] = mix(above[level], below[level], down.amount);
             }
         }
-        for ((change, &level), across) in changes.iter_mut().zip(levels).zip(&blends_x) {
+        for (((change, &level), across), share) in changes
+            .iter_mut()
+            .zip(levels)
+            .zip(&blends_x)
+            .zip(share.row(y))
+        {
             let new_level = mix(
                 row_curves[across.first][usize::from(level)],
                 row_curves[across.second][usize::from(level)],
                 across.amount,
             );
-            *change = new_level - f32::from(level);
+            *change = (new_level - f32::from(level)) * share;
         }
         // A loop of its own, because the compiler can turn it into SIMD steps. The
         // table lookups above cannot be done that way.
@@ -121,7 +130,8 @@ mod tests {
     use crate::test_images::{noise, solid};
 
     fn enhance(data: &[u8], width: usize, height: usize, clip_limit: f32) -> Vec<u8> {
-        clahe(RgbaImage::new(data, width, height).unwrap(), clip_limit).unwrap()
+        let image = RgbaImage::new(data, width, height).unwrap();
+        clahe(image, clip_limit, &Plane::from_colors(image, |_| 1.0)).unwrap()
     }
 
     /// Low contrast: all values lie between 110 and 141.
@@ -243,7 +253,7 @@ mod tests {
         let image = RgbaImage::new(&[0; 4], 1, 1).unwrap();
         for limit in [0.99, 0.0, -1.0, f32::NAN, f32::INFINITY] {
             assert!(matches!(
-                clahe(image, limit),
+                clahe(image, limit, &Plane::from_colors(image, |_| 1.0)),
                 Err(FogError::InvalidClipLimit(_))
             ));
         }

@@ -11,6 +11,7 @@ pub mod guided_filter;
 pub mod image;
 pub mod pipeline;
 pub mod reconstruction;
+mod sky;
 pub mod transmission;
 pub mod wasm;
 

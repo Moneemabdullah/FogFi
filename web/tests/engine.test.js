@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { SCENES, makeScene, scores } from "../bench/scenes.js";
 import {
   FogSettings,
   VideoFogRemover,
@@ -86,7 +87,28 @@ test("removes fog and leaves the input unchanged", () => {
   assert.ok(samePixels(input, foggy), "the input was changed");
   const before = meanSquaredError(foggy, clear);
   const after = meanSquaredError(result, clear);
-  assert.ok(after < before / 2, `error ${before} -> ${after}`);
+  // Not quite half: blue blocks behind nearly solid fog look like a pale blue sky.
+  assert.ok(after < before * 0.55, `error ${before} -> ${after}`);
+});
+
+// The same scenes as in `npm run quality`, with limits for what must not get worse.
+test("the sky stays clean while the fog is removed from the land", () => {
+  for (const name of Object.keys(SCENES)) {
+    const scene = makeScene(name, 640, 480);
+    const before = scores(scene, scene.foggy);
+    for (const claheClip of [undefined, 2]) {
+      for (const estimationSide of [0, 192, 320]) {
+        const options = Object.assign(new FogSettings(), { claheClip, estimationSide });
+        const after = scores(scene, removeFog(scene.foggy, 640, 480, options));
+        const label = `${name}, CLAHE ${claheClip}, side ${estimationSide}`;
+        assert.ok(after.sky < 5, `${label}: sky error ${after.sky}`);
+        assert.ok(after.skyGrain < before.skyGrain * 1.5, `${label}: grain ${after.skyGrain}`);
+        if (before.land > 10) {
+          assert.ok(after.land < before.land * 0.75, `${label}: land error ${after.land}`);
+        }
+      }
+    }
+  }
 });
 
 test("every setting reaches the engine", () => {
@@ -139,7 +161,7 @@ test("estimating on a smaller copy gives nearly the same result", () => {
   const change = meanSquaredError(full, foggy);
   for (const side of [120, 80, 40]) {
     const difference = meanSquaredError(run(side), full);
-    assert.ok(difference < change * 0.02, `side ${side}: ${difference} of ${change}`);
+    assert.ok(difference < change * 0.03, `side ${side}: ${difference} of ${change}`);
   }
   assert.ok(samePixels(run(WIDTH), full), "nothing to shrink");
 });

@@ -4,6 +4,10 @@ All numbers were measured on 24 December 2026 on one laptop: Intel Core i7-10810
 14 GB of usable memory, Linux, Chrome 152. **No phone has been measured yet.** Phones
 are often slower; the Live Camera screen shows the real speed of your device.
 
+**These numbers are older than sky protection,** which was added on 26 December 2026
+and makes each frame slower. In a first comparison on the same, busy laptop it added
+about 10 to 40 %. Measure again with `npm run bench -- --chrome` on an idle computer.
+
 ## Time for one frame
 
 Median of 60 runs in Chrome with the default settings, including CLAHE
