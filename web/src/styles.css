@@ -268,6 +268,23 @@ main {
 }
 
 @media (max-width: 59.99rem) {
+  /* The file name and the status share one line. */
+  .controls > .file-name,
+  .controls > .file-name ~ .progress {
+    grid-column: auto;
+    align-self: center;
+  }
+
+  .controls > .file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .controls > .file-name ~ .progress {
+    text-align: right;
+  }
+
   /* Phones have nothing to drop, and little space. */
   .drop-hint,
   .workspace:not(.empty) .choice small {
