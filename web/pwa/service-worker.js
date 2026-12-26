@@ -13,7 +13,7 @@ const FILES = new Map("__FILES__");
 
 const UPDATING = `<!doctype html><html lang="en"><title>FogFi</title>
 <meta name="viewport" content="width=device-width">
-<body style="background: #0a1628; color: #e6eefb; font-family: system-ui">
+<body style="background: #f6f7f3; color: #1c1e16; font-family: system-ui">
 <p role="status">Updating FogFi…</p>`;
 
 const PREFIX = "fogfi-";

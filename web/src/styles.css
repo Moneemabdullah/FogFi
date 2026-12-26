@@ -1,19 +1,20 @@
 :root {
-  --navy: #0a1628;
-  --panel: #13233c;
-  --border: #29405f;
-  --text: #e6eefb;
-  --muted: #a5b8d3;
-  --blue: #38bdf8;
-  --green: #34d399;
-  --red: #fca5a5;
+  --page: #f6f7f3;
+  --panel: #ffffff;
+  --border: #dde1d3;
+  --text: #1c1e16;
+  --muted: #5b5f52;
+  --lime: #c9e59a;
+  --lime-soft: #e8f3d3;
+  --olive: #4c6a1c; /* the lime, dark enough for lines and links on white */
+  --red: #b3261e;
 
-  color-scheme: dark;
-  accent-color: var(--green);
+  color-scheme: light;
+  accent-color: var(--olive);
   font-family: system-ui, sans-serif;
   line-height: 1.5;
   color: var(--text);
-  background: var(--navy);
+  background: var(--page);
 }
 
 *,
@@ -26,8 +27,17 @@ body {
   margin: 0;
 }
 
+/* The app fills the window, and each screen fits into it without scrolling. If a
+   window is too small for that, only the part below the header scrolls. */
+#root {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh; /* without the browser's own bars on phones */
+}
+
 :focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--olive);
   outline-offset: 2px;
 }
 
@@ -36,7 +46,7 @@ main:focus {
 }
 
 a {
-  color: var(--blue);
+  color: var(--olive);
 }
 
 /* Header and navigation */
@@ -46,7 +56,7 @@ header {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.5rem;
-  padding: 0.75rem clamp(1rem, 4vw, 2rem);
+  padding: 0.4rem clamp(1rem, 4vw, 2rem);
   background: var(--panel);
   border-bottom: 1px solid var(--border);
 }
@@ -61,58 +71,253 @@ header {
   text-decoration: none;
 }
 
-nav {
+.header-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
+  margin-left: auto;
 }
 
-nav a {
-  padding: 0.6rem 0.75rem;
-  border-radius: 0.5rem;
+.header-actions a,
+.header-actions button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 400;
   color: var(--muted);
   text-decoration: none;
+  border: 0;
+  border-radius: 0.5rem;
 }
 
-nav a:hover {
+.header-actions a:hover,
+.header-actions button:hover {
   color: var(--text);
 }
 
-nav a[aria-current] {
-  color: var(--navy);
-  background: var(--blue);
-  font-weight: 600;
+.header-actions button[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--lime);
 }
 
-/* On a phone the menu is an even grid, so that every page stays one tap away. */
 @media (max-width: 40rem) {
-  nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
+  header {
+    gap: 0.25rem;
+    padding: 0.25rem 0.75rem;
   }
 
-  nav a {
-    padding: 0.6rem 0.25rem;
-    text-align: center;
+  .header-actions a,
+  .header-actions button {
+    padding: 0.5rem 0.4rem;
   }
+}
+
+/* Settings and About beside the screen, on a phone below the picture */
+
+.layout {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  min-height: 0;
+}
+
+.with-panel {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 55%);
+}
+
+.side-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+  overflow-y: auto;
+  background: var(--page);
+  border-top: 2px solid var(--olive);
+}
+
+.side-panel-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  background: var(--page);
+}
+
+.side-panel h2:focus {
+  outline: none;
 }
 
 /* Page layout */
 
 main {
+  min-width: 0;
+  min-height: 0;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+
+/* The picture gets all the space that the controls leave free. */
+.workspace {
   display: grid;
-  /* minmax(0, ...) lets wide pictures shrink instead of widening the page. */
+  grid-template: minmax(35%, 1fr) minmax(0, auto) / minmax(0, 1fr);
+  gap: 0.75rem;
+  height: 100%;
+}
+
+.picture {
+  position: relative;
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: 1.25rem;
-  max-width: 70rem;
-  margin: 0 auto;
-  padding: clamp(1rem, 4vw, 2rem);
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+
+.picture figcaption {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.controls > * {
+  grid-column: 1 / -1;
+}
+
+.controls > .half {
+  grid-column: auto;
+}
+
+.controls button.half,
+.controls .half button {
+  width: 100%;
+  padding-inline: 0.5rem;
+}
+
+.controls .drop-hint {
+  margin-top: 0.4rem;
+  text-align: center;
+}
+
+.controls fieldset,
+.controls section:not(.drop-zone) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.controls .choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.controls .choice {
+  padding: 0.5rem 0.75rem;
+}
+
+.controls .stats {
+  gap: 0.25rem 1.25rem;
+}
+
+/* With the settings open on a phone, the picture stays and the controls move below. */
+.with-panel .workspace:not(.empty) {
+  grid-template-rows: 100% max-content;
+}
+
+/* Nothing is open yet: one block in the middle. */
+.workspace.empty {
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-content: center;
+  justify-items: center;
+  grid-template-columns: minmax(0, 34rem);
+}
+
+.empty .controls {
+  width: 100%;
+  padding: 1.25rem;
+}
+
+/* For screen readers. The picture shows everybody else where they are. */
+.hidden-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 59.99rem) {
+  /* Phones have nothing to drop, and little space. */
+  .drop-hint,
+  .workspace:not(.empty) .choice small {
+    display: none;
+  }
+
+  .workspace:not(.empty) .stats dt {
+    font-size: 0.75rem;
+  }
+}
+
+/* Wide windows, and phones held sideways: the controls are beside the picture. */
+@media (min-width: 60rem), (min-width: 35rem) and (max-height: 30rem) {
+  .workspace:not(.empty),
+  .with-panel .workspace:not(.empty) {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(15rem, 26vw, 21rem);
+  }
+
+  .with-panel {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(15rem, 30vw, 24rem);
+  }
+
+  .side-panel {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+
+@media (min-width: 60rem) {
+  main {
+    padding: 1.25rem clamp(1.25rem, 3vw, 2.5rem);
+  }
+
+  .controls {
+    gap: 1rem;
+    padding: 1.25rem;
+  }
+
+  .controls .choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .controls > .half {
+    grid-column: 1 / -1;
+  }
 }
 
 h1,
 h2,
+h3,
 p {
   margin: 0;
 }
@@ -122,7 +327,8 @@ h1 {
   line-height: 1.2;
 }
 
-h2 {
+h2,
+h3 {
   font-size: 1.15rem;
 }
 
@@ -131,22 +337,170 @@ small,
   color: var(--muted);
 }
 
-.hero {
+/* Start screen */
+
+.start {
   display: grid;
+  grid-template: auto minmax(8rem, 1fr) auto auto / minmax(0, 1fr);
   gap: 0.75rem;
-  max-width: 40rem;
-  padding: clamp(1rem, 6vw, 3rem) 0;
+  max-width: 80rem;
+  height: 100%;
+  margin: 0 auto;
 }
 
-.hero h1 {
-  font-size: clamp(2.5rem, 10vw, 4rem);
-  line-height: 1;
-  color: var(--blue);
+.start-text {
+  display: grid;
+  gap: 0.5rem;
 }
 
-.subtitle {
-  font-size: 1.25rem;
-  color: var(--green);
+.start h1 {
+  font-size: clamp(1.6rem, min(5.2vw, 6.5vh), 3.75rem);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+
+.start mark {
+  display: inline-block; /* keeps the colour away from the line above */
+  padding: 0 0.2em 0.05em;
+  line-height: 1.1;
+  color: inherit;
+  background: var(--lime);
+  border-radius: 0.2em;
+}
+
+.start-picture {
+  position: relative;
+  min-height: 0;
+  padding: 0.6rem;
+  background: linear-gradient(160deg, var(--lime), var(--lime-soft));
+  border-radius: 1.25rem;
+}
+
+.start-picture > button {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  white-space: nowrap;
+  background: #fff;
+  transform: translateX(-50%);
+}
+
+.start .drop-zone {
+  gap: 0.5rem;
+  padding: 0.6rem;
+}
+
+.start .drop-zone > * {
+  width: 100%;
+}
+
+.uses {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  padding: 0 0.25rem;
+  list-style: none;
+}
+
+.uses h2 {
+  font-size: 0.95rem;
+}
+
+.uses h2::before {
+  content: "✓ ";
+  color: var(--olive);
+}
+
+@media (max-width: 59.99rem) {
+  .uses p {
+    display: none;
+  }
+}
+
+@media (min-width: 60rem), (min-width: 35rem) and (max-height: 30rem) {
+  .start {
+    grid-template:
+      "text picture" minmax(0, 1fr)
+      "file picture" auto
+      "uses uses" auto / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1rem clamp(1rem, 3vw, 3rem);
+  }
+
+  .start-text {
+    align-content: center;
+  }
+
+  .start-picture {
+    grid-area: picture;
+  }
+
+  .start .drop-zone {
+    grid-area: file;
+  }
+
+  .uses {
+    grid-area: uses;
+  }
+}
+
+@media (max-height: 30rem) {
+  .uses {
+    display: none;
+  }
+
+  /* A phone held sideways: only what is needed to finish the photo. */
+  .controls {
+    gap: 0.4rem;
+    padding: 0.5rem;
+  }
+
+  .workspace:not(.empty) .controls > .file-name,
+  .controls > .stats {
+    display: none;
+  }
+}
+
+@media (min-width: 60rem) {
+  .start .drop-zone {
+    padding: 1.25rem;
+  }
+
+  .start .drop-zone > button {
+    flex: 1;
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .uses {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .uses li {
+    display: grid;
+    align-content: start;
+    gap: 0.25rem;
+    padding: 1rem 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+  }
+}
+
+.panel {
+  align-content: start;
+  gap: 0.5rem;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  font-weight: 700;
+  background: var(--lime);
+  border-radius: 50%;
 }
 
 .panel {
@@ -162,30 +516,28 @@ small,
   border-radius: 1rem;
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 1rem;
-  width: 100%;
-}
-
-.card {
-  align-content: start;
-  gap: 0.5rem;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.card:hover {
-  border-color: var(--blue);
-}
-
 .panel ol,
 .panel ul {
   display: grid;
   gap: 0.5rem;
   margin: 0;
   padding-left: 1.25rem;
+}
+
+/* .panel is part of the name, or its own border would win. */
+.panel.drop-zone {
+  justify-items: center;
+  text-align: center;
+  border: 2px dashed var(--border);
+}
+
+.over {
+  outline: 3px dashed var(--olive);
+  border-radius: 1rem;
+}
+
+.file-name {
+  overflow-wrap: anywhere;
 }
 
 legend {
@@ -208,16 +560,27 @@ button,
   color: var(--text);
   text-decoration: none;
   background: transparent;
-  border: 1px solid var(--blue);
-  border-radius: 0.75rem;
+  border: 1px solid var(--text);
+  border-radius: 99rem;
   cursor: pointer;
+}
+
+button.large {
+  min-height: 3.25rem;
+  padding: 0.5rem 1.5rem;
+  font-size: 1.1rem;
 }
 
 button.primary,
 .button.primary {
-  color: var(--navy);
-  background: var(--green);
-  border-color: var(--green);
+  color: #fff;
+  background: var(--text);
+  border-color: var(--text);
+}
+
+button.accent {
+  background: var(--lime);
+  border-color: var(--lime);
 }
 
 button:disabled {
@@ -260,7 +623,7 @@ select {
   font: inherit;
   font-weight: 400;
   color: var(--text);
-  background: var(--navy);
+  background: var(--page);
   border: 1px solid var(--border);
   border-radius: 0.5rem;
 }
@@ -289,7 +652,7 @@ select {
 }
 
 .choice:has(:checked) {
-  border-color: var(--green);
+  border-color: var(--olive);
 }
 
 .choice small {
@@ -309,7 +672,7 @@ input[type="checkbox"] {
 .notice {
   width: 100%;
   padding: 0.75rem 1rem;
-  border-left: 4px solid var(--blue);
+  border-left: 4px solid var(--olive);
   border-radius: 0.5rem;
   background: var(--panel);
 }

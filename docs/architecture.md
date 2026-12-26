@@ -46,13 +46,22 @@ knows nothing about React, files, videos or cameras, so it can be tested alone.
 
 | Folder or file | Responsibility |
 |---|---|
-| `App.tsx` | Menu, choice of the page, shared settings |
+| `App.tsx` | Header, choice of the screen, shared settings |
+| `SidePanel.tsx` | Settings and About, open beside the current screen so that no work is lost |
+| `files.ts` | Recognizes videos and accepts dropped files on every screen |
 | `settings.ts` | All settings, their limits, saving them in the browser |
 | `engine/` | Runs the engine in a Web Worker; `modes.ts` defines Fast, Balanced and Quality |
 | `images/` | Opens photos, limits their size, before/after slider |
 | `video/` | Reads, processes and writes video files |
 | `camera/` | Opens the camera, limits the frame rate, measures the speed |
 | `pages/` | One file for each screen |
+
+Each screen is a grid that fills the window: the picture takes the free space, and the
+controls are beside it, or below it on a phone. The layout is in `styles.css`.
+
+`web/index.html` also contains the text of the start screen, the link preview and data for
+search engines, which can read them without running the app. `public/robots.txt` and
+`public/sitemap.xml` belong to it. If the website's address changes, change all three.
 
 `web/pwa/` holds the service worker, which makes the app work offline.
 

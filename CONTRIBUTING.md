@@ -17,7 +17,7 @@ the technical rules.
    npm run dev
    ```
 
-4. Open the printed address. If the About page shows an engine version, everything works.
+4. Open the printed address. If **About** shows an engine version, everything works.
 5. Read [docs/architecture.md](docs/architecture.md), then
    [docs/algorithm.md](docs/algorithm.md).
 

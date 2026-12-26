@@ -13,6 +13,7 @@ be installed. It uses classical image processing, not neural networks.
 
 ## Features
 
+- **One start screen:** choose or drop any photo or video, or start the camera
 - **Image:** open a JPG, PNG or WebP, compare before and after, save as PNG
 - **Video:** clear a whole video with pause and stop, keep the sound, save as MP4 or WebM
 - **Live camera:** webcam or phone camera, with the measured speed
@@ -33,7 +34,7 @@ npm install     # once
 npm run dev     # then open the address it prints
 ```
 
-The About page shows the version of the Rust engine if everything works.
+**About** in the header shows the version of the Rust engine if everything works.
 
 Or with Docker, without installing the tools: `docker compose up --build`, then open
 http://localhost:8080. See [docs/docker.md](docs/docker.md).
