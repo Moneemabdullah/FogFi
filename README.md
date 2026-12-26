@@ -19,9 +19,9 @@ be installed. It uses classical image processing, not neural networks.
 - **Settings:** Fast, Balanced and Quality mode, strength, contrast and more
 - **Offline:** can be installed and works without a network connection
 
-Known limits: very dense fog can take on a blue tint and look grainy, skies can turn
-too dark, and the fog colour is less accurate if no distant haze is visible. It has
-not been tried on phones or in Safari yet. Do not rely on it for driving.
+Known limits: very dense fog can take on a blue tint and look grainy, sunsets and
+deep blue skies can turn too dark, and the fog colour is less accurate if no distant
+haze is visible. It has not been tried on phones or in Safari yet. Do not rely on it for driving.
 
 ## Run it
 
@@ -85,6 +85,7 @@ folder along with the code. A `RUSTFLAGS` environment variable would switch it o
 | View the production build | `web` | `npm run preview` |
 | Test the engine | `rust-engine` | `cargo test` |
 | Test the engine from JavaScript | `web` | `npm test` |
+| Check the picture quality | `web` | `npm run quality` |
 | Measure the engine's speed | `web` | `npm run bench`, or `npm run bench -- --chrome` |
 | Test the screens (needs Google Chrome) | `web` | `npm run test:e2e` |
 | Run one test | `rust-engine` | `cargo test fast_version` |
