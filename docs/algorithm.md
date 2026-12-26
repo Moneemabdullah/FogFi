@@ -124,6 +124,9 @@ much fog. The idea comes from the Fast Guided Filter.
 | Smoothing | guided filter radius | 60 pixels | gives a smoother map |
 | Contrast limit | CLAHE clip limit | 2.0 | gives more contrast and more noise |
 
+The fog window and the smoothing are given for pictures of up to 640 pixels. In larger
+ones they grow with the picture, so a photo looks the same at every size.
+
 The literature often uses 0.95 for `omega` and 0.1 for `t_min`. On our real photos
 these values turned dense fog blue and noisy, so FogFi uses gentler ones.
 

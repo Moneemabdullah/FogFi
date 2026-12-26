@@ -52,6 +52,10 @@ impl Default for FogParams {
 /// Smaller values flicker less, larger ones follow a change of scene faster.
 const LIGHT_STEP: f32 = 0.15;
 
+/// Up to this longest side, the windows have the size given in the settings. In a
+/// larger image they grow with it, so that a photo looks the same at every size.
+const REFERENCE_SIDE: usize = 640;
+
 /// Where less light than this passes the fog, contrast is raised less, and at 0 not
 /// at all. Little but noise is left there.
 const FULL_CONTRAST: f32 = 0.5;
@@ -114,10 +118,10 @@ fn estimate_fog(
         Some(copies) => (copies.average(), copies.darkest()),
         None => (image, image),
     };
-    // The windows are given in pixels of the full image, so they shrink with it.
+    // The windows shrink and grow with the image.
     let scaled = |length| {
         let [new, old] = [small, image].map(|image| image.width().max(image.height()));
-        scaled(length, new, old)
+        scaled(length, new, old.min(REFERENCE_SIDE))
     };
     let kernel = 2 * scaled(params.dark_kernel / 2) + 1;
     let radius = scaled(params.guided_radius).max(1);
@@ -303,6 +307,25 @@ mod tests {
             let change = mse(&result[land..], &foggy[land..]);
             assert!(change > 400.0, "fog is still there: {change}");
         }
+    }
+
+    /// The average colour of the land must not depend on the size of the photo.
+    #[test]
+    fn a_larger_photo_gives_the_same_result() {
+        let land = |width: usize, height: usize| {
+            let foggy = landscape(width, height);
+            let image = RgbaImage::new(&foggy, width, height).unwrap();
+            let params = FogParams {
+                dark_kernel: 41,
+                estimation_side: 320,
+                ..FogParams::default()
+            };
+            let result = remove_fog(image, &params).unwrap();
+            let land = &result[width * height * 2..];
+            land.iter().map(|&v| f32::from(v)).sum::<f32>() / land.len() as f32
+        };
+        let (small, large) = (land(640, 480), land(1920, 1440));
+        assert!((small - large).abs() < 2.0, "{small} and {large}");
     }
 
     #[test]
