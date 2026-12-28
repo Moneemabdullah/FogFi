@@ -43,7 +43,20 @@ export function SettingsPage() {
 
       <fieldset className="panel">
         <legend>Fog removal</legend>
-        <Slider name="omega" label="Strength" hint="How much of the fog to remove (omega)." />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.autoStrength}
+            onChange={(event) => update({ autoStrength: event.target.checked })}
+          />
+          Choose the strength automatically
+        </label>
+        <Slider
+          name="omega"
+          label="Strength"
+          hint="How much of the fog to remove (omega)."
+          disabled={settings.autoStrength}
+        />
         <Slider
           name="minTransmission"
           label="Noise protection"

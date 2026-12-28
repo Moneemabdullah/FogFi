@@ -92,9 +92,10 @@ export function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-/** "holiday.jpg" becomes "holiday-fogfi.png". */
-export function downloadName(name: string): string {
-  return `${name.replace(/\.[^.]*$/, "") || "photo"}-fogfi.png`;
+/** "holiday.jpg" becomes "holiday-fogfi.png", or "holiday-dark-channel.png" for a step. */
+export function downloadName(name: string, step = "fogfi"): string {
+  const ending = step.toLowerCase().replaceAll(" ", "-");
+  return `${name.replace(/\.[^.]*$/, "") || "photo"}-${ending}.png`;
 }
 
 function getContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {

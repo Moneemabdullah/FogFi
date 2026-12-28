@@ -38,6 +38,7 @@ export function About() {
             <strong>CLAHE:</strong> raises the contrast in each part of the picture.
           </li>
         </ol>
+        <p>Open a photo and choose “How it works” to see these steps on your own picture.</p>
         <p>FogFi uses classical image processing, not artificial intelligence.</p>
       </section>
       <section className="panel">

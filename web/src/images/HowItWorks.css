@@ -1,0 +1,182 @@
+.how-dialog {
+  width: min(72rem, 100% - 1rem);
+  max-width: none;
+  max-height: calc(100vh - 1rem);
+  max-height: calc(100dvh - 1rem);
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+}
+
+.how-dialog::backdrop {
+  background: rgb(28 30 22 / 55%);
+}
+
+.how-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: 0 1rem 1.25rem;
+}
+
+.how-content:focus,
+.how-top h2:focus {
+  outline: none;
+}
+
+.how-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 -1rem -0.5rem;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.how-top h2 {
+  font-size: 1.35rem;
+}
+
+.how-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.how-section > p {
+  max-width: 45rem;
+}
+
+.how-formula {
+  display: grid;
+  gap: 0.5rem 2rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--lime-soft);
+  border-radius: 0.75rem;
+}
+
+.how-formula p {
+  font-size: 1.25rem;
+  white-space: nowrap;
+}
+
+.how-formula dl {
+  display: grid;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+}
+
+.how-formula dl div {
+  display: flex;
+  gap: 0.6rem;
+}
+
+.how-formula dt {
+  flex: none;
+  width: 0.75rem;
+  font-weight: 700;
+}
+
+.how-formula dd {
+  margin: 0;
+}
+
+.how-status {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14.5rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.how-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--page);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.how-picture {
+  display: block;
+  width: 100%;
+  max-height: 18rem;
+  object-fit: contain;
+  border-radius: 0.5rem;
+}
+
+.how-swatch {
+  border: 1px solid var(--border);
+}
+
+.how-step h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.how-number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--lime);
+  border-radius: 50%;
+}
+
+.how-step p {
+  font-size: 0.95rem;
+}
+
+.how-rgb {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (min-width: 48rem) {
+  .how-dialog {
+    width: min(72rem, 100% - 4rem);
+    max-height: calc(100vh - 3rem);
+    max-height: calc(100dvh - 3rem);
+  }
+
+  .how-content {
+    padding: 0 1.5rem 1.5rem;
+  }
+
+  .how-top {
+    margin-inline: -1.5rem;
+    padding-inline: 1.5rem;
+  }
+
+  .how-formula {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .how-formula dl {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+}

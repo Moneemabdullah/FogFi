@@ -1,14 +1,10 @@
 import type { Settings } from "../settings";
-import type { EngineRequest, EngineResponse } from "./protocol";
+import type { EngineRequest, EngineResponse, FogResult, FogSteps } from "./protocol";
 
-export interface FogResult {
-  image: ImageData;
-  /** Time spent removing fog, without copying to and from the worker. */
-  milliseconds: number;
-}
+export type { FogResult, FogSteps };
 
 interface Pending {
-  resolve: (result: FogResult) => void;
+  resolve: (result: FogResult | FogSteps) => void;
   reject: (error: Error) => void;
 }
 
@@ -28,7 +24,7 @@ export class FogEngine {
     this.worker.onmessage = ({ data }: MessageEvent<EngineResponse>) => {
       const request = this.pending.get(data.id);
       this.pending.delete(data.id);
-      if (data.ok) request?.resolve({ image: data.image, milliseconds: data.milliseconds });
+      if (data.ok) request?.resolve(data.result);
       else request?.reject(new Error(data.message));
     };
     this.worker.onerror = () => {
@@ -48,12 +44,24 @@ export class FogEngine {
     settings: Settings,
     { continues = false, live = false } = {},
   ): Promise<FogResult> {
-    if (this.closed) return Promise.reject(this.closed);
     const id = this.nextId++;
+    return this.send({ kind: "remove", id, image, settings, continues, live }) as Promise<FogResult>;
+  }
+
+  /**
+   * Returns the picture after each step. It needs memory for five pictures, so pass a
+   * small copy. `image` is empty afterwards.
+   */
+  explain(image: ImageData, settings: Settings): Promise<FogSteps> {
+    const id = this.nextId++;
+    return this.send({ kind: "explain", id, image, settings }) as Promise<FogSteps>;
+  }
+
+  private send(request: EngineRequest): Promise<FogResult | FogSteps> {
+    if (this.closed) return Promise.reject(this.closed);
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-      const request: EngineRequest = { id, image, settings, continues, live };
-      this.worker.postMessage(request, [image.data.buffer]);
+      this.pending.set(request.id, { resolve, reject });
+      this.worker.postMessage(request, [request.image.data.buffer]);
     });
   }
 

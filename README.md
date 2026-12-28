@@ -15,9 +15,11 @@ be installed. It uses classical image processing, not neural networks.
 
 - **One start screen:** choose or drop any photo or video, or start the camera
 - **Image:** open a JPG, PNG or WebP, compare before and after, save as PNG
+- **How it works:** compare the photo with every step, save the pictures, and see
+  histograms and measured contrast, sharpness and detail
 - **Video:** clear a whole video with pause and stop, keep the sound, save as MP4 or WebM
 - **Live camera:** webcam or phone camera, with the measured speed
-- **Settings:** Fast, Balanced and Quality mode, strength, contrast and more
+- **Settings:** Fast, Balanced and Quality mode, automatic or manual strength, contrast and more
 - **Offline:** can be installed and works without a network connection
 
 Known limits: very dense fog can take on a blue tint and look grainy, sunsets and

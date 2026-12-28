@@ -7,6 +7,8 @@ export interface Settings {
   mode: Mode;
   /** Share of the fog to remove, 0 to 1. */
   omega: number;
+  /** true = the engine chooses the share from the amount of fog, and ignores `omega`. */
+  autoStrength: boolean;
   /** Lowest transmission used, above 0 and at most 1. */
   minTransmission: number;
   /** Width of the dark channel window in pixels, odd. */
@@ -26,6 +28,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   mode: "balanced",
   omega: 0.85,
+  autoStrength: false,
   minTransmission: 0.25,
   darkKernel: 15,
   guidedRadius: 60,
@@ -64,6 +67,7 @@ export function loadSettings(): Settings {
   if (saved.mode === "fast" || saved.mode === "balanced" || saved.mode === "quality") {
     settings.mode = saved.mode;
   }
+  if (typeof saved.autoStrength === "boolean") settings.autoStrength = saved.autoStrength;
   if (typeof saved.clahe === "boolean") settings.clahe = saved.clahe;
   for (const key of Object.keys(RANGES) as (keyof typeof RANGES)[]) {
     const value = saved[key];

@@ -52,7 +52,10 @@ would hide a car in dense fog.
 - **WebAssembly:** settings, error messages, videos, memory.
 - **Screens:** at phone (375 pixels), tablet (768) and desktop (1280) width. Every
   page must fit the screen and cause no errors.
-- **Image:** opening, comparing, downloading, wrong and damaged files, very large photos.
+- **Image:** opening, comparing, downloading, wrong and damaged files, very large photos,
+  automatic strength.
+- **How it works:** every step is drawn, can be compared and saved, the numbers agree with calculations by hand, and it
+  can be closed with the keyboard.
 - **Video:** number and time of the frames, sound, rotation, pause, stop, cleaning up.
 - **Camera:** Chrome's test camera replaces a real one. Permission, stop, errors,
   hidden tab, frame limit.

@@ -151,12 +151,15 @@ test("settings are remembered and can be reset", async ({ page }) => {
   await page.getByRole("radio", { name: "Fast" }).check();
   await page.getByRole("slider", { name: "Strength" }).fill("0.5");
   await page.getByRole("checkbox", { name: /CLAHE/ }).uncheck();
+  await page.getByRole("checkbox", { name: /strength automatically/ }).check();
+  await expect(page.getByRole("slider", { name: "Strength" })).toBeDisabled();
   await expect(page.getByRole("slider", { name: "Contrast limit" })).toBeDisabled();
 
   await page.reload();
   await expect(page.getByRole("radio", { name: "Fast" })).toBeChecked();
   await expect(page.getByRole("slider", { name: "Strength" })).toHaveValue("0.5");
   await expect(page.getByRole("checkbox", { name: /CLAHE/ })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /strength automatically/ })).toBeChecked();
 
   await page.getByRole("button", { name: "Reset to defaults" }).click();
   await expect(page.getByRole("radio", { name: "Balanced" })).toBeChecked();
