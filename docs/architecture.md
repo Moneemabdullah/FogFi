@@ -33,9 +33,11 @@ knows nothing about React, files, videos or cameras, so it can be tested alone.
 | `pipeline.rs` | Settings (`FogParams`) and the order of the steps; keeps the fog colour steady in videos |
 | `dark_channel.rs`, `atmospheric_light.rs`, `transmission.rs` | Estimate the fog |
 | `sky.rs` | Finds sky, snow and white walls, which are not fog |
+| `strength.rs` | Chooses the strength from the amount of fog, if it is automatic |
 | `guided_filter.rs` | Aligns the estimate with the edges in the picture |
 | `reconstruction.rs` | Calculates the picture without fog |
 | `clahe.rs` | Raises the contrast |
+| `detail.rs` | Reduces noise and sharpens faint shapes |
 | `image.rs` | Image types, smaller copies, rounding |
 | `errors.rs` | Every error, with a readable message |
 | `wasm.rs` | Translates between JavaScript and Rust. No image processing |
@@ -51,7 +53,7 @@ knows nothing about React, files, videos or cameras, so it can be tested alone.
 | `files.ts` | Recognizes videos and accepts dropped files on every screen |
 | `settings.ts` | All settings, their limits, saving them in the browser |
 | `engine/` | Runs the engine in a Web Worker; `modes.ts` defines Fast, Balanced and Quality |
-| `images/` | Opens photos, limits their size, before/after slider |
+| `images/` | Opens photos, limits their size, before/after slider, the explanation of every step, histograms and measurements |
 | `video/` | Reads, processes and writes video files |
 | `camera/` | Opens the camera, limits the frame rate, measures the speed |
 | `pages/` | One file for each screen |
@@ -81,6 +83,8 @@ but moving costs almost no time.
   The result is written to the browser's disk storage, where available.
 - **Photos:** larger than 8 million pixels are scaled down. In Quality mode the
   engine needs about 52 bytes of memory for each pixel.
+- **How it works:** returns a picture for every step, so it uses a copy of the photo with at
+  most 640 pixels on the longest side.
 - WebAssembly memory can grow but never shrink. Therefore the image screen ends its
   worker after every photo.
 

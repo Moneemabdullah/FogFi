@@ -7,21 +7,9 @@ use crate::dark_channel::window_minimum;
 use crate::errors::FogError;
 use crate::image::{Color, Plane, RgbaImage};
 
-/// Estimates the raw transmission map. It looks blocky, so `guided_filter` must
-/// refine it before use.
-///
-/// `omega` is the share of the fog to remove. A value below 1 leaves a little
-/// fog, because distant objects look unnatural without any.
-pub fn estimate_transmission(
-    image: RgbaImage,
-    light: Color,
-    omega: f32,
-    kernel: usize,
-) -> Result<Plane, FogError> {
-    // `contains` is false for NaN ("not a number"), so NaN is rejected as well.
-    if !(0.0..=1.0).contains(&omega) {
-        return Err(FogError::InvalidOmega(omega));
-    }
+/// Estimates how much fog there is: the dark channel compared with the fog colour.
+/// 0 = none, 1 = nothing but fog. Pixels brighter than the fog give more than 1.
+pub fn fog_density(image: RgbaImage, light: Color, kernel: usize) -> Result<Plane, FogError> {
     if !light.iter().all(|&a| a > 0.0 && a <= 1.0) {
         return Err(FogError::InvalidLight(light));
     }
@@ -34,7 +22,20 @@ pub fn estimate_transmission(
     let darkest = Plane::from_colors(image, |[r, g, b]| {
         (r / light[0]).min(g / light[1]).min(b / light[2])
     });
-    let mut map = window_minimum(&darkest, kernel / 2);
+    Ok(window_minimum(&darkest, kernel / 2))
+}
+
+/// Turns the fog density into the raw transmission map. It looks blocky, so
+/// `guided_filter` must refine it before use.
+///
+/// `omega` is the share of the fog to remove. A value below 1 leaves a little
+/// fog, because distant objects look unnatural without any.
+pub fn estimate_transmission(density: Plane, omega: f32) -> Result<Plane, FogError> {
+    // `contains` is false for NaN ("not a number"), so NaN is rejected as well.
+    if !(0.0..=1.0).contains(&omega) {
+        return Err(FogError::InvalidOmega(omega));
+    }
+    let mut map = density;
     for value in &mut map.values {
         // Pixels brighter than the fog would give a value below 0.
         *value = (1.0 - omega * *value).clamp(0.0, 1.0);
@@ -48,6 +49,15 @@ mod tests {
     use crate::atmospheric_light::atmospheric_light;
     use crate::dark_channel::dark_channel;
     use crate::test_images::{add_fog, scene, solid};
+
+    fn transmission(
+        image: RgbaImage,
+        light: Color,
+        omega: f32,
+        kernel: usize,
+    ) -> Result<Plane, FogError> {
+        estimate_transmission(fog_density(image, light, kernel)?, omega)
+    }
 
     #[test]
     fn known_values() {
@@ -63,7 +73,7 @@ mod tests {
         for (pixel, light, omega, expected) in cases {
             let data = solid(5, 5, pixel);
             let image = RgbaImage::new(&data, 5, 5).unwrap();
-            let map = estimate_transmission(image, light, omega, 3).unwrap();
+            let map = transmission(image, light, omega, 3).unwrap();
             for &t in map.values() {
                 assert!((t - expected).abs() < 1e-5, "{pixel:?}: {t}");
             }
@@ -77,7 +87,7 @@ mod tests {
         for true_t in [0.2, 0.5, 0.8] {
             let foggy = add_fog(&clear, 120, LIGHT, |_, _| true_t);
             let image = RgbaImage::new(&foggy, 120, 90).unwrap();
-            let map = estimate_transmission(image, LIGHT, 1.0, 15).unwrap();
+            let map = transmission(image, LIGHT, 1.0, 15).unwrap();
             for &t in map.values() {
                 // The scene's dark pixels are not perfectly black.
                 assert!((t - true_t).abs() < 0.04, "true {true_t}, found {t}");
@@ -96,7 +106,7 @@ mod tests {
 
         let dark = dark_channel(image, 9).unwrap();
         let found_light = atmospheric_light(image, &dark).unwrap();
-        let map = estimate_transmission(image, found_light, 1.0, 9).unwrap();
+        let map = transmission(image, found_light, 1.0, 9).unwrap();
 
         for channel in 0..3 {
             assert!(
@@ -117,7 +127,7 @@ mod tests {
     #[test]
     fn rejects_invalid_settings() {
         let image = RgbaImage::new(&[0; 4], 1, 1).unwrap();
-        let estimate = |light, omega, kernel| estimate_transmission(image, light, omega, kernel);
+        let estimate = |light, omega, kernel| transmission(image, light, omega, kernel);
 
         for omega in [-0.01, 1.01, f32::NAN] {
             assert!(matches!(

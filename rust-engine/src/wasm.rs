@@ -21,6 +21,9 @@ use crate::pipeline::{self, FogParams};
 pub struct FogSettings {
     /// Share of the fog to remove, from 0 to 1.
     pub omega: f32,
+    /// `true` chooses the share from the amount of fog, and ignores `omega`.
+    #[wasm_bindgen(js_name = autoStrength)]
+    pub auto_strength: bool,
     /// Lowest transmission used, above 0 and at most 1. Higher means less noise.
     #[wasm_bindgen(js_name = minTransmission)]
     pub min_transmission: f32,
@@ -51,6 +54,7 @@ impl FogSettings {
         let defaults = FogParams::default();
         Self {
             omega: defaults.omega,
+            auto_strength: defaults.auto_strength,
             min_transmission: defaults.t_min,
             dark_kernel: defaults.dark_kernel as u32,
             guided_radius: defaults.guided_radius as u32,
@@ -65,6 +69,7 @@ impl FogSettings {
     fn params(&self) -> FogParams {
         FogParams {
             omega: self.omega,
+            auto_strength: self.auto_strength,
             t_min: self.min_transmission,
             dark_kernel: self.dark_kernel as usize,
             guided_radius: self.guided_radius as usize,
@@ -89,6 +94,69 @@ pub fn remove_fog(
 ) -> Result<Clamped<Vec<u8>>, JsError> {
     let image = RgbaImage::new(&pixels, width as usize, height as usize)?;
     Ok(Clamped(pipeline::remove_fog(image, &settings.params())?))
+}
+
+/// Removes fog like `removeFog`, but returns the picture after each step.
+#[wasm_bindgen(js_name = explainFog)]
+pub fn explain_fog(
+    pixels: Clamped<Vec<u8>>,
+    width: u32,
+    height: u32,
+    settings: &FogSettings,
+) -> Result<FogSteps, JsError> {
+    let image = RgbaImage::new(&pixels, width as usize, height as usize)?;
+    Ok(FogSteps(pipeline::explain_fog(image, &settings.params())?))
+}
+
+/// The picture after each step, as pixels in the size of the input.
+///
+/// Every access copies a picture, so read each one once. Call `free()` afterwards.
+#[wasm_bindgen]
+pub struct FogSteps(pipeline::FogSteps);
+
+#[wasm_bindgen]
+impl FogSteps {
+    /// Darkest value near each pixel, in grey. Bright = much fog.
+    #[wasm_bindgen(getter, js_name = darkChannel)]
+    pub fn dark_channel(&self) -> Clamped<Vec<u8>> {
+        Clamped(self.0.dark_channel.clone())
+    }
+
+    /// Share of the light that passes the fog, in grey, before the guided filter.
+    #[wasm_bindgen(getter, js_name = roughTransmission)]
+    pub fn rough_transmission(&self) -> Clamped<Vec<u8>> {
+        Clamped(self.0.rough_transmission.clone())
+    }
+
+    /// The same after the guided filter and the sky protection.
+    #[wasm_bindgen(getter)]
+    pub fn transmission(&self) -> Clamped<Vec<u8>> {
+        Clamped(self.0.transmission.clone())
+    }
+
+    /// Without the fog, before contrast and details are raised.
+    #[wasm_bindgen(getter)]
+    pub fn clear(&self) -> Clamped<Vec<u8>> {
+        Clamped(self.0.clear.clone())
+    }
+
+    /// The final result, the same as from `removeFog`.
+    #[wasm_bindgen(getter)]
+    pub fn enhanced(&self) -> Clamped<Vec<u8>> {
+        Clamped(self.0.enhanced.clone())
+    }
+
+    /// The colour of the fog: red, green and blue, each 0 to 255.
+    #[wasm_bindgen(getter)]
+    pub fn light(&self) -> Vec<f32> {
+        self.0.light.map(|value| value * 255.0).to_vec()
+    }
+
+    /// Share of the fog that was removed, 0 to 1.
+    #[wasm_bindgen(getter)]
+    pub fn strength(&self) -> f32 {
+        self.0.strength
+    }
 }
 
 /// Removes fog from the frames of one video without flicker.
@@ -120,6 +188,13 @@ impl VideoFogRemover {
     /// Forgets the earlier frames. Call it before another video starts.
     pub fn reset(&mut self) {
         self.0.reset();
+    }
+
+    /// Share of the fog removed from the last frame, 0 to 1. `undefined` before the
+    /// first frame.
+    #[wasm_bindgen(getter)]
+    pub fn strength(&self) -> Option<f32> {
+        self.0.strength()
     }
 }
 

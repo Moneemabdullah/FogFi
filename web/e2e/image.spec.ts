@@ -264,6 +264,36 @@ test("the strength is adjusted next to the photo", async ({ page }) => {
   expect((await counts()).workers).toBe(0);
 });
 
+test("the automatic strength shows what was chosen and hands over to the slider", async ({
+  page,
+}) => {
+  await page.goto("/#/image");
+  await choose(page, await photo(page, "a.jpg", 600, 400));
+  await done(page);
+  const strength = page.getByRole("slider", { name: "Strength" });
+  const automatic = page.getByRole("checkbox", { name: "Automatic" });
+  await expect(automatic).not.toBeChecked();
+  await strength.fill("0");
+  await done(page);
+
+  await automatic.check();
+  await done(page);
+  // This photo has fog, so the engine must not keep the 0 from the slider.
+  await expect.poll(async () => Number(await strength.inputValue())).toBeGreaterThan(0.2);
+  const chosen = await strength.inputValue();
+
+  await automatic.uncheck();
+  await done(page);
+  await expect(strength).toHaveValue(chosen);
+
+  await automatic.check();
+  await done(page);
+  await strength.fill("0.3");
+  await done(page);
+  await expect(automatic).not.toBeChecked();
+  await expect(strength).toHaveValue("0.3");
+});
+
 test("the newest photo and method win while an older one is processed", async ({ page }) => {
   const counts = await countResources(page);
   await slowEngine(page, 1000);

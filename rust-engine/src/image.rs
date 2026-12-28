@@ -239,6 +239,25 @@ impl Plane {
         self.height
     }
 
+    /// A grey picture of the map in the given size: 0 = black, 1 = white.
+    pub(crate) fn to_grey(&self, width: usize, height: usize) -> Vec<u8> {
+        let across: Vec<Blend> = (0..width)
+            .map(|x| Blend::new(x, width, self.width))
+            .collect();
+        let mut out = Vec::with_capacity(width * height * 4);
+        for y in 0..height {
+            let down = Blend::new(y, height, self.height);
+            let (above, below) = (self.row(down.first), self.row(down.second));
+            for x in &across {
+                let above = mix(above[x.first], above[x.second], x.amount);
+                let below = mix(below[x.first], below[x.second], x.amount);
+                let grey = to_byte(mix(above, below, down.amount) * 255.0);
+                out.extend([grey, grey, grey, 255]);
+            }
+        }
+        out
+    }
+
     /// The values of row number `y`.
     pub(crate) fn row(&self, y: usize) -> &[f32] {
         &self.values[y * self.width..(y + 1) * self.width]
@@ -356,6 +375,29 @@ mod tests {
         for (value, expected) in cases {
             assert_eq!(to_byte(value), expected, "{value}");
         }
+    }
+
+    #[test]
+    fn a_map_becomes_a_grey_picture_of_any_size() {
+        let plane = Plane {
+            values: vec![0.0, 1.0, -3.0, 9.0], // the last two are out of range
+            width: 2,
+            height: 2,
+        };
+        let greys = |width, height| -> Vec<u8> {
+            let data = plane.to_grey(width, height);
+            let pixels = data.as_chunks::<4>().0.iter();
+            pixels
+                .map(|&[r, g, b, a]| {
+                    assert_eq!((r, g, b, a), (r, r, r, 255));
+                    r
+                })
+                .collect()
+        };
+        assert_eq!(greys(2, 2), [0, 255, 0, 255]);
+        assert_eq!(greys(4, 1).len(), 4);
+        // Between the centres of two pixels the values are blended.
+        assert_eq!(greys(4, 2)[..4], [0, 64, 191, 255]);
     }
 
     #[test]

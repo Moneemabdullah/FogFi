@@ -5,16 +5,20 @@ import "./CompareSlider.css";
 export function CompareSlider({
   original,
   enhanced,
+  label = "Enhanced",
 }: {
   original: HTMLCanvasElement;
   enhanced: HTMLCanvasElement;
+  /** What the right side shows. */
+  label?: string;
 }) {
   return (
     <Compare
       width={original.width}
       height={original.height}
       before={<Picture canvas={original} label="Original photo" />}
-      after={<Picture canvas={enhanced} label="Enhanced photo" />}
+      after={<Picture canvas={enhanced} label={`${label} photo`} />}
+      label={label}
     />
   );
 }
@@ -32,12 +36,14 @@ export function Compare({
   height,
   before,
   after,
+  label = "Enhanced",
   fill,
 }: {
   width: number;
   height: number;
   before: ReactNode;
   after: ReactNode;
+  label?: string;
   /** Fills the space around it and cuts off the edges of the pictures. */
   fill?: boolean;
 }) {
@@ -55,7 +61,7 @@ export function Compare({
         {after}
         <div className="compare-labels" aria-hidden="true">
           <span>Original</span>
-          <span>Enhanced</span>
+          <span>{label}</span>
         </div>
         <div className="compare-handle" aria-hidden="true" />
         <input
@@ -63,8 +69,8 @@ export function Compare({
           min="0"
           max="100"
           value={split}
-          aria-label="Compare original and enhanced"
-          aria-valuetext={`${split}% original, ${100 - split}% enhanced`}
+          aria-label={`Compare original and ${label.toLowerCase()}`}
+          aria-valuetext={`${split}% original, ${100 - split}% ${label.toLowerCase()}`}
           onChange={(event) => setSplit(Number(event.target.value))}
         />
       </div>

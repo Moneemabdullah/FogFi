@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FogEngine } from "../engine/FogEngine";
 import { isVideo, useFileDrop, type ScreenProps } from "../files";
 import { CompareSlider } from "../images/CompareSlider";
+import { HowItWorks } from "../images/HowItWorks";
 import {
   PHOTO_TYPES,
   downloadName,
@@ -12,6 +13,7 @@ import {
   toPng,
   type Photo,
 } from "../images/openPhoto";
+import { useExplanation } from "../images/useExplanation";
 import { RANGES, useSettings } from "../settings";
 import "./ImagePage.css";
 
@@ -19,7 +21,21 @@ interface Result {
   photo: Photo;
   canvas: HTMLCanvasElement;
   milliseconds: number;
+  strength: number;
 }
+
+/** What can be compared with the original: the result, or a step on the way to it. */
+const VIEWS = [
+  { step: null, name: "Final result", hint: "The photo without fog." },
+  { step: "darkChannel", name: "Dark channel", hint: "Bright means much fog." },
+  { step: "roughTransmission", name: "Rough fog map", hint: "Dark means dense fog." },
+  {
+    step: "transmission",
+    name: "Smoothed fog map",
+    hint: "Dark means dense fog. The map follows the edges in the photo.",
+  },
+  { step: "clear", name: "Fog removed", hint: "Before the contrast is raised." },
+] as const;
 
 /**
  * The last good file, so that the photo is still there after a visit to the
@@ -38,6 +54,9 @@ export function ImagePage({ incoming, open }: ScreenProps) {
   const [opening, setOpening] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState("");
+  const [explaining, setExplaining] = useState(false);
+  const [chosenView, setChosenView] = useState<(typeof VIEWS)[number]>(VIEWS[0]);
+  const strengthId = useId();
   const input = useRef<HTMLInputElement>(null);
   const started = useRef<Photo | null>(null); // the photo of the latest run
   const { downloading, download } = useDownload(setError);
@@ -45,6 +64,22 @@ export function ImagePage({ incoming, open }: ScreenProps) {
   // A result belongs to one photo. Do not show it with the next one.
   const current = result && result.photo === photo ? result : null;
   const busy = opening || removing;
+
+  // Without CLAHE, the picture without fog is already the final result.
+  const views = VIEWS.filter(({ step }) => step !== "clear" || settings.clahe);
+  const view = views.includes(chosenView) ? chosenView : VIEWS[0];
+  const { explanation, failed } = useExplanation(
+    view.step && current && !busy ? current.photo.canvas : null,
+    settings,
+  );
+  const steps = explanation?.photo === photo?.canvas ? explanation?.steps : undefined;
+  const stepImage = view.step && steps ? steps[view.step] : null;
+  const stepCanvas = useMemo(() => stepImage && toCanvas(stepImage), [stepImage]);
+  const preparing =
+    !!view.step && !!current && !failed && !(steps && explanation?.settings === settings);
+
+  // Until the engine has chosen, the slider stays where it was.
+  const strength = settings.autoStrength ? (current?.strength ?? settings.omega) : settings.omega;
 
   // Step 1: open the file. A newer file, or leaving the screen, cancels it.
   useEffect(() => {
@@ -86,8 +121,8 @@ export function ImagePage({ incoming, open }: ScreenProps) {
       await new Promise((resolve) => setTimeout(resolve, pause));
       if (!active) return;
       engine = new FogEngine();
-      const { image, milliseconds } = await engine.process(readPixels(photo.canvas), settings);
-      if (active) setResult({ photo, canvas: toCanvas(image), milliseconds });
+      const { image, ...numbers } = await engine.process(readPixels(photo.canvas), settings);
+      if (active) setResult({ photo, canvas: toCanvas(image), ...numbers });
     };
     removeFog()
       .catch((reason: Error) => {
@@ -110,13 +145,15 @@ export function ImagePage({ incoming, open }: ScreenProps) {
   useEffect(() => () => void (photo && freeCanvas(photo.canvas)), [photo]);
   useEffect(() => () => void (result && freeCanvas(result.canvas)), [result]);
 
+  useEffect(() => () => void (stepCanvas && freeCanvas(stepCanvas)), [stepCanvas]);
+
   const dragging = useFileDrop((files) => {
     if (files.length !== 1) setError("Drop one JPG, PNG or WebP photo from your device.");
     else if (isVideo(files[0])) open(files[0]);
     else setFile(files[0]);
   });
 
-  const status = opening ? "Opening the photo…" : removing ? "Removing fog…" : current ? "Done." : "";
+  const status = opening ? "Opening the photo…" : removing ? "Removing fog…" : preparing ? "Preparing the view…" : current ? "Done." : "";
   const scaled = photo && photo.originalWidth !== photo.canvas.width;
 
   return (
@@ -124,42 +161,84 @@ export function ImagePage({ incoming, open }: ScreenProps) {
       <h1 className={photo ? "hidden-title" : ""}>Image</h1>
 
       {photo && (
-        <div className="picture">
-          {current ? (
-            <CompareSlider original={photo.canvas} enhanced={current.canvas} />
-          ) : (
-            <p className="muted">{busy && "One moment…"}</p>
+        <div className="viewer">
+          <div className="picture">
+            {current ? (
+              <CompareSlider
+                original={photo.canvas}
+                enhanced={stepCanvas ?? current.canvas}
+                label={stepCanvas ? view.name : undefined}
+              />
+            ) : (
+              <p className="muted">{busy && "One moment…"}</p>
+            )}
+          </div>
+          {current && (
+            <fieldset className="views">
+              <legend className="hidden-title">Show</legend>
+              {views.map((option) => (
+                <label key={option.name}>
+                  <input
+                    type="radio"
+                    name="view"
+                    checked={option === view}
+                    onChange={() => setChosenView(option)}
+                  />
+                  {option.name}
+                </label>
+              ))}
+              <p className="muted">{view.hint}</p>
+            </fieldset>
           )}
         </div>
       )}
 
-      <div className="controls" aria-busy={busy}>
+      <div className="controls" aria-busy={busy || preparing}>
         {photo && <h2 className="file-name">{photo.name}</h2>}
         {error && (
           <p className="notice error" role="alert">
             {error}
           </p>
         )}
+        {view.step && failed && (
+          <p className="notice error" role="alert">
+            This step could not be shown. Choose “Final result” and try again.
+          </p>
+        )}
         {/* Always on the page, because screen readers only announce changes. */}
         <div className="progress muted" role="status">
           {status}
           {/* Without a value, the bar moves to show that the work is not finished. */}
-          {busy && <progress aria-label="Progress" />}
+          {(busy || preparing) && <progress aria-label="Progress" />}
         </div>
 
         {photo && (
           <fieldset>
             <legend className="hidden-title">Adjust</legend>
-            <label className="field">
-              Strength
-              <span>{Math.round(settings.omega * 100)} %</span>
+            <div className="field strength">
+              <label htmlFor={strengthId}>Strength</label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={settings.autoStrength}
+                  // Switched off, it keeps the strength that was chosen, as a start.
+                  onChange={(event) =>
+                    update({ autoStrength: event.target.checked, omega: toStep(strength) })
+                  }
+                />
+                Automatic
+              </label>
+              <span>{Math.round(strength * 100)} %</span>
               <input
+                id={strengthId}
                 type="range"
                 {...RANGES.omega}
-                value={settings.omega}
-                onChange={(event) => update({ omega: Number(event.target.value) })}
+                value={strength}
+                onChange={(event) =>
+                  update({ autoStrength: false, omega: Number(event.target.value) })
+                }
               />
-            </label>
+            </div>
             <div className="choices">
               <label className="choice">
                 <input
@@ -207,11 +286,18 @@ export function ImagePage({ incoming, open }: ScreenProps) {
                 <dd data-testid="dimensions">{size(photo.canvas.width, photo.canvas.height)}</dd>
               </div>
             </dl>
+            <button type="button" className="explain" onClick={() => setExplaining(true)}>
+              How it works
+            </button>
             <button
               type="button"
               className="primary half"
-              disabled={busy}
-              onClick={() => download(current.canvas, downloadName(photo.name))}
+              disabled={busy || preparing}
+              onClick={() =>
+                stepCanvas
+                  ? download(stepCanvas, downloadName(photo.name, view.name))
+                  : download(current.canvas, downloadName(photo.name))
+              }
             >
               {downloading ? "Creating the PNG…" : "Download PNG"}
             </button>
@@ -244,8 +330,17 @@ export function ImagePage({ incoming, open }: ScreenProps) {
           <p className="muted drop-hint">or drop a JPG, PNG or WebP</p>
         </section>
       </div>
+      {photo && explaining && (
+        <HowItWorks photo={photo.canvas} onClose={() => setExplaining(false)} />
+      )}
     </div>
   );
+}
+
+/** The nearest value that the slider can show. */
+function toStep(strength: number) {
+  const steps = Math.round(1 / RANGES.omega.step);
+  return Math.round(strength * steps) / steps;
 }
 
 /** Saves a canvas as a PNG file. */

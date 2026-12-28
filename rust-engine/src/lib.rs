@@ -13,6 +13,7 @@ pub mod image;
 pub mod pipeline;
 pub mod reconstruction;
 mod sky;
+mod strength;
 pub mod transmission;
 pub mod wasm;
 

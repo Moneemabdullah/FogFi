@@ -9,7 +9,8 @@ use crate::guided_filter::{Coefficients, coefficients};
 use crate::image::{Color, Plane, RgbaImage, brightness, mix, scaled};
 use crate::reconstruction::reconstruct;
 use crate::sky::{SKY_SIDE, ramp, sky_map};
-use crate::transmission::estimate_transmission;
+use crate::strength::automatic_strength;
+use crate::transmission::{estimate_transmission, fog_density};
 
 /// All settings.
 ///
@@ -19,6 +20,8 @@ use crate::transmission::estimate_transmission;
 pub struct FogParams {
     /// Share of the fog to remove, 0 to 1.
     pub omega: f32,
+    /// Chooses the share from the amount of fog instead, and ignores `omega`.
+    pub auto_strength: bool,
     /// Lowest transmission used, above 0 and at most 1.
     pub t_min: f32,
     /// Width of the dark channel window in pixels. Odd.
@@ -42,6 +45,7 @@ impl Default for FogParams {
     fn default() -> Self {
         Self {
             omega: 0.85,
+            auto_strength: false,
             t_min: 0.25,
             dark_kernel: 15,
             guided_radius: 60,
@@ -53,8 +57,9 @@ impl Default for FogParams {
     }
 }
 
-/// How far the fog colour moves towards the estimate of each new video frame.
-/// Smaller values flicker less, larger ones follow a change of scene faster.
+/// How far the fog colour and the automatic strength move towards the estimate of each
+/// new video frame. Smaller values flicker less, larger ones follow a change of scene
+/// faster.
 const LIGHT_STEP: f32 = 0.15;
 
 /// Up to this longest side, the windows have the size given in the settings. In a
@@ -69,46 +74,86 @@ const FULL_CONTRAST: f32 = 0.5;
 ///
 /// Each `?` means: if this step failed, stop and return its error.
 pub fn remove_fog(image: RgbaImage, params: &FogParams) -> Result<Vec<u8>, FogError> {
-    let estimate = estimate_fog(image, params, None)?;
-    apply(image, params, &estimate)
+    VideoFogRemover::default().process(image, params)
+}
+
+/// The picture after each step, as RGBA bytes in the size of the input.
+#[derive(Debug, Default)]
+pub struct FogSteps {
+    /// Grey. Bright = much fog.
+    pub dark_channel: Vec<u8>,
+    /// Grey, before the guided filter. Bright = much light passes the fog.
+    pub rough_transmission: Vec<u8>,
+    /// Grey, after the guided filter and the sky protection.
+    pub transmission: Vec<u8>,
+    /// Without the fog, before contrast and details are raised.
+    pub clear: Vec<u8>,
+    /// The final result, the same as from `remove_fog`.
+    pub enhanced: Vec<u8>,
+    /// The colour of the fog.
+    pub light: Color,
+    /// The share of the fog that was removed.
+    pub strength: f32,
+}
+
+/// Removes fog like `remove_fog`, but returns the picture after each step.
+pub fn explain_fog(image: RgbaImage, params: &FogParams) -> Result<FogSteps, FogError> {
+    let mut steps = FogSteps::default();
+    let previous = VideoFogRemover::default();
+    let estimate = estimate_fog(image, params, &previous, Some(&mut steps))?;
+    steps.enhanced = apply(image, params, &estimate, Some(&mut steps))?;
+    steps.light = estimate.light;
+    steps.strength = estimate.strength;
+    Ok(steps)
 }
 
 /// Removes fog from the frames of one video.
 ///
 /// The estimated fog colour differs a little from frame to frame, which would be
-/// visible as flicker. This object remembers the colour and changes it slowly.
+/// visible as flicker. This object remembers the colour and changes it slowly, and
+/// the automatic strength as well.
 #[derive(Debug, Default)]
 pub struct VideoFogRemover {
     light: Option<Color>,
+    strength: Option<f32>,
 }
 
 impl VideoFogRemover {
     /// Removes fog from the next frame.
     pub fn process(&mut self, frame: RgbaImage, params: &FogParams) -> Result<Vec<u8>, FogError> {
-        let estimate = estimate_fog(frame, params, self.light)?;
-        let result = apply(frame, params, &estimate)?;
+        let estimate = estimate_fog(frame, params, self, None)?;
+        let result = apply(frame, params, &estimate, None)?;
         self.light = Some(estimate.light);
+        self.strength = Some(estimate.strength);
         Ok(result)
     }
 
     /// Forgets the earlier frames. Needed before another video starts.
     pub fn reset(&mut self) {
-        self.light = None;
+        *self = Self::default();
+    }
+
+    /// The share of the fog removed from the last frame, `None` before the first.
+    pub fn strength(&self) -> Option<f32> {
+        self.strength
     }
 }
 
 /// What the first steps find out about the fog.
 struct FogEstimate {
     light: Color,
+    strength: f32,
     transmission: Coefficients,
     sky: Coefficients,
 }
 
 /// Fog changes slowly across an image, so a smaller copy is enough to estimate it.
+/// `steps` receives the maps on the way, if somebody wants to see them.
 fn estimate_fog(
     image: RgbaImage,
     params: &FogParams,
-    previous_light: Option<Color>,
+    previous: &VideoFogRemover,
+    steps: Option<&mut FogSteps>,
 ) -> Result<FogEstimate, FogError> {
     // Checked here because the scaled values below would always be valid.
     if params.dark_kernel.is_multiple_of(2) {
@@ -133,18 +178,33 @@ fn estimate_fog(
 
     let dark = dark_channel(darkest, kernel)?;
     let mut light = atmospheric_light(small, &dark)?;
-    if let Some(previous) = previous_light {
+    if let Some(previous) = previous.light {
         for channel in 0..3 {
             light[channel] = mix(previous[channel], light[channel], LIGHT_STEP);
         }
     }
-    let raw = estimate_transmission(darkest, light, params.omega, kernel)?;
     let guide = Plane::from_colors(small, brightness);
-    let transmission = coefficients(&guide, &raw, radius, params.guided_epsilon)?;
     let sky_copies = small.shrunk(SKY_SIDE);
     let sky = sky_map(sky_copies.as_ref().map_or(small, |c| c.average()), light)?;
+
+    let density = fog_density(darkest, light, kernel)?;
+    let mut strength = params.omega;
+    if params.auto_strength {
+        strength = automatic_strength(small, light, &density, &sky.apply(&guide));
+        if let Some(previous) = previous.strength {
+            strength = mix(previous, strength, LIGHT_STEP);
+        }
+    }
+    let raw = estimate_transmission(density, strength)?;
+    if let Some(steps) = steps {
+        let (width, height) = (image.width(), image.height());
+        steps.dark_channel = dark.to_grey(width, height);
+        steps.rough_transmission = raw.to_grey(width, height);
+    }
+    let transmission = coefficients(&guide, &raw, radius, params.guided_epsilon)?;
     Ok(FogEstimate {
         light,
+        strength,
         transmission,
         sky,
     })
@@ -155,6 +215,7 @@ fn apply(
     image: RgbaImage,
     params: &FogParams,
     estimate: &FogEstimate,
+    steps: Option<&mut FogSteps>,
 ) -> Result<Vec<u8>, FogError> {
     let guide = Plane::from_colors(image, brightness);
     let mut transmission = estimate.transmission.apply(&guide);
@@ -176,6 +237,10 @@ fn apply(
     };
     let contrast = sky;
     let clear = reconstruct(image, estimate.light, &transmission, params.t_min)?;
+    if let Some(steps) = steps {
+        steps.transmission = transmission.to_grey(image.width(), image.height());
+        steps.clear = clear.clone();
+    }
 
     match params.clahe_clip {
         Some(limit) => {
@@ -500,6 +565,90 @@ mod tests {
         assert_eq!(remover.light.unwrap()[0], before);
     }
 
+    fn automatic() -> FogParams {
+        FogParams {
+            auto_strength: true,
+            ..small_params()
+        }
+    }
+
+    #[test]
+    fn the_automatic_strength_changes_slowly_until_reset() {
+        let (foggy, clear) = (foggy_scene(), scene(WIDTH, HEIGHT));
+        let [foggy, clear] =
+            [&foggy, &clear].map(|data| RgbaImage::new(data, WIDTH, HEIGHT).unwrap());
+        let strength = |remover: &mut VideoFogRemover, image| {
+            remover.process(image, &automatic()).unwrap();
+            remover.strength().unwrap()
+        };
+        let alone = strength(&mut VideoFogRemover::default(), clear);
+
+        let mut remover = VideoFogRemover::default();
+        assert_eq!(remover.strength(), None);
+        let first = strength(&mut remover, foggy);
+        assert!(first > alone + 0.3, "foggy {first}, clear {alone}");
+        // The slowly changing fog colour has an influence too, so only a range.
+        let second = strength(&mut remover, clear);
+        let step = (first - second) / (first - alone);
+        assert!(step > 0.0 && step < 2.0 * LIGHT_STEP, "step {step}");
+
+        let bad = FogParams {
+            t_min: 0.0, // only noticed in the last step
+            ..automatic()
+        };
+        assert!(remover.process(foggy, &bad).is_err());
+        assert_eq!(remover.strength(), Some(second));
+
+        remover.reset();
+        assert_eq!(remover.strength(), None);
+        assert_eq!(strength(&mut remover, clear), alone);
+    }
+
+    #[test]
+    fn omega_counts_only_if_the_strength_is_not_automatic() {
+        let foggy = foggy_scene();
+        let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
+        let with = |omega, auto_strength| {
+            let params = FogParams {
+                omega,
+                auto_strength,
+                ..small_params()
+            };
+            remove_fog(image, &params)
+        };
+        let result = with(0.85, true).unwrap();
+        assert!(with(f32::NAN, true).unwrap() == result);
+        assert_eq!(with(2.0, false), Err(FogError::InvalidOmega(2.0)));
+        // The same as setting the chosen strength by hand.
+        let strength = explain_fog(image, &automatic()).unwrap().strength;
+        assert!(with(strength, false).unwrap() == result);
+    }
+
+    #[test]
+    fn the_explanation_ends_with_the_normal_result() {
+        let foggy = foggy_scene();
+        let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
+        for (clahe_clip, estimation_side) in [(None, 0), (Some(2.0), 0), (Some(2.0), 40)] {
+            let params = FogParams {
+                clahe_clip,
+                estimation_side,
+                ..small_params()
+            };
+            let steps = explain_fog(image, &params).unwrap();
+            assert!(steps.enhanced == remove_fog(image, &params).unwrap());
+            assert_eq!(steps.clear == steps.enhanced, clahe_clip.is_none());
+            assert_eq!(steps.strength, params.omega);
+            for map in [
+                &steps.dark_channel,
+                &steps.rough_transmission,
+                &steps.transmission,
+            ] {
+                assert_eq!(map.len(), foggy.len());
+            }
+            assert!(steps.rough_transmission != steps.transmission);
+        }
+    }
+
     #[test]
     fn every_invalid_setting_is_reported() {
         let data = solid(40, 30, [90; 3]);
@@ -540,6 +689,7 @@ mod tests {
                     ..params.clone()
                 };
                 assert!(remove_fog(image, &params).is_err(), "{params:?}");
+                assert!(explain_fog(image, &params).is_err(), "{params:?}");
             }
         }
     }

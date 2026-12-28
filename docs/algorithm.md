@@ -62,6 +62,26 @@ t(x) = 1 − omega · dark(I / A)(x)
 `omega` below 1 leaves a little fog on purpose. Without any, distant objects look
 unnatural.
 
+### Automatic strength
+
+With a fixed `omega`, a clear picture is changed as much as a foggy one. If the
+strength is automatic, the engine chooses `omega` from the amount of fog:
+
+```
+fog = average of dark(I / A)
+omega = 0.9 · (fog − 0.1) / (0.3 − 0.1), limited to 0 to 0.9
+```
+
+- **Up to 0.1** nothing is removed. Clear pictures are not perfectly dark either.
+- **From 0.3 on** the most is removed. That is early on purpose: a dark car bonnet
+  lowers the average, although the road is foggy.
+- **0.9 is the most.** On our real photos 0.95 turned dense fog blue and noisy.
+
+Two areas look like fog and do not count: the protected sky (see step 4), and areas much
+bluer than the fog, such as a blue sky.
+
+In a video, `omega` moves only 15 % towards the new value with each frame, like `A`.
+
 ## 4. Guided filter
 
 The windows make `t` blocky, which would leave bright halos around objects. The guided
@@ -137,11 +157,20 @@ The copy exists twice: with the average colour of each block and with its darkes
 values. Averaging alone would hide small dark spots, and the engine would see too
 much fog. The idea comes from the Fast Guided Filter.
 
+## Looking at the steps
+
+`explainFog` runs the same code as `removeFog`, but keeps the picture after each step:
+the dark channel, the transmission before and after step 4, the clear picture after step
+5 and the final result. The two kinds of maps are grey. In the dark channel bright means
+much fog, in the transmission it means little. The transmission is shown before `t_min`
+limits it. Maps from a smaller copy are enlarged to the size of the picture.
+
 ## Settings
 
 | Name in the app | Name here | Default | A higher value |
 |---|---|---|---|
 | Strength | `omega` | 0.85 | removes more fog, can look unnatural |
+| Automatic strength | `auto_strength` | off | on: the engine chooses `omega` |
 | Noise protection | `t_min` | 0.25 | gives less noise, leaves more fog |
 | Fog window | dark channel window | 15 pixels | is steadier, but gives more halos |
 | Smoothing | guided filter radius | 60 pixels | gives a smoother map |
@@ -162,6 +191,9 @@ these values turned dense fog blue and noisy, so FogFi uses gentler ones.
 - **A hazy landscape without anything dark** gets no sky protection.
 - **Very dense fog** destroys detail. No method of this kind can bring back what the
   camera never recorded. Such areas can look blue and grainy.
+- **The automatic strength** knows only averages. Fog in a small part of an otherwise
+  clear picture gets a low strength. A clear picture with a large, pale, structured
+  surface, such as a wall or a road, can get a high one.
 - **The fog colour** is less accurate if no distant haze is visible.
 - **Night scenes** have several coloured lights, not one fog colour.
 

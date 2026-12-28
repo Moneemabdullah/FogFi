@@ -1,0 +1,100 @@
+/* Brightness charts and numbers of a photo and its result */
+
+.measure {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* Side by side where there is room for two. */
+.measure-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.75rem 1.25rem;
+}
+
+.measure-chart {
+  min-width: 0;
+  margin: 0;
+}
+
+.measure-chart figcaption {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.measure-chart svg {
+  display: block;
+  width: 100%;
+  height: 6rem;
+  border-bottom: 1px solid var(--muted);
+}
+
+.measure-bars {
+  fill: var(--olive);
+}
+
+.measure-hover {
+  fill: transparent;
+}
+
+.measure-hover:hover {
+  fill: rgb(28 30 22 / 25%);
+}
+
+.measure-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+}
+
+.measure-small {
+  font-size: 0.875rem;
+}
+
+.measure-table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+.measure-table th,
+.measure-table td {
+  padding: 0.5rem 0 0.5rem 0.5rem;
+  text-align: right;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.measure-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.measure-table thead th {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.measure-table td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.measure-table small {
+  display: block;
+  font-weight: 400;
+}
+
+/* Beside a picture or on a very small phone. */
+@container (max-width: 18rem) {
+  .measure-table {
+    font-size: 0.75rem;
+  }
+
+  .measure-table th,
+  .measure-table td {
+    padding-left: 0.25rem;
+  }
+}
