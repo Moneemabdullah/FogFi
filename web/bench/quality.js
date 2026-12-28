@@ -6,6 +6,8 @@
 // Real fog has no true picture to compare with, so the scenes are generated: a clear
 // landscape, fog added with the fog model, and camera noise. The scores cannot tell
 // whether a real photo looks good. Look at some as well.
+//
+// "fixed" is the default strength, "auto" the one that the engine chooses.
 
 import { readFileSync } from "node:fs";
 import { ESTIMATION_SIDE } from "../src/engine/modes.ts";
@@ -30,17 +32,24 @@ for (const clahe of [false, true]) {
       const settings = new engine.FogSettings();
       settings.estimationSide = ESTIMATION_SIDE.balanced;
       if (!clahe) settings.claheClip = undefined;
-      const result = engine.removeFog(scene.foggy, width, height, settings);
       const before = scores(scene, scene.foggy);
-      const after = scores(scene, result);
+      const fixed = scores(scene, engine.removeFog(scene.foggy, width, height, settings));
+      settings.autoStrength = true;
+      const steps = engine.explainFog(scene.foggy, width, height, settings);
+      const auto = scores(scene, steps.enhanced);
       rows.push({
         scene: name,
         width,
         "land error before": round(before.land),
-        "land error": round(after.land),
-        "sky error": round(after.sky),
-        "sky grain": round(after.skyGrain),
+        "land fixed": round(fixed.land),
+        "land auto": round(auto.land),
+        "sky fixed": round(fixed.sky),
+        "sky auto": round(auto.sky),
+        "grain fixed": round(fixed.skyGrain),
+        "grain auto": round(auto.skyGrain),
+        "auto strength": Number(steps.strength.toFixed(2)),
       });
+      steps.free();
     }
   }
   console.log(clahe ? "DCP + CLAHE" : "DCP only", "(0 is best, 255 is worst)");

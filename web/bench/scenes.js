@@ -7,6 +7,8 @@
  */
 export const SCENES = {
   "clear day, white sky": { sky: [[205, 210, 215], [232, 234, 236]], light: [232, 234, 236], far: 1, near: 1 },
+  "clear day, blue sky": { sky: [[70, 125, 205], [175, 200, 230]], light: [175, 200, 230], far: 1, near: 1 },
+  "light haze": { sky: [[150, 178, 214], [205, 212, 220]], light: [205, 212, 220], far: 0.75, near: 1 },
   "light fog, grey sky": { sky: [[175, 180, 186], [214, 216, 219]], light: [214, 216, 219], far: 0.4, near: 0.95 },
   "light fog, pale blue sky": { sky: [[150, 178, 214], [205, 212, 220]], light: [205, 212, 220], far: 0.4, near: 0.95 },
   "dense fog": { sky: [[190, 194, 199], [205, 208, 212]], light: [205, 208, 212], far: 0.08, near: 0.7 },
