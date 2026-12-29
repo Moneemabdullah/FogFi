@@ -98,7 +98,13 @@ folder along with the code. A `RUSTFLAGS` environment variable would switch it o
 After changing Rust code while `npm run dev` is running, run `npm run wasm` in a
 second terminal. The page then reloads.
 
+## Licence
+
+FogFi is free to use, change and share under the [MIT licence](LICENSE). Keep the
+copyright notice when you copy the code.
+
 ## Third-party software
 
 The app contains React (MIT) and [Mediabunny](https://mediabunny.dev) (MPL-2.0,
-unmodified), which reads and writes video files.
+unmodified), which reads and writes video files. They keep their own licences. The
+example photo is from Unsplash, by way of Wikimedia Commons (CC0).
