@@ -2,6 +2,7 @@
 name = "fogfi-engine"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 description = "FogFi's fog-removal engine, compiled to WebAssembly"
 publish = false
 
