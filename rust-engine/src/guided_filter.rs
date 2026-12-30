@@ -30,6 +30,29 @@ pub fn coefficients(
     radius: usize,
     epsilon: f32,
 ) -> Result<Coefficients, FogError> {
+    shaped(guide, input, radius, epsilon, |a| a)
+}
+
+/// Prepares removing noise from `image`. Between "smooth" and "keep" the change is
+/// steeper than in `coefficients`, so weak texture stays while weaker noise goes.
+pub(crate) fn without_noise(
+    image: &Plane,
+    radius: usize,
+    epsilon: f32,
+) -> Result<Coefficients, FogError> {
+    shaped(image, image, radius, epsilon, |a| {
+        a.powi(3) * (a * (a * 6.0 - 15.0) + 10.0)
+    })
+}
+
+/// `shape` changes every `a` before the averaging.
+fn shaped(
+    guide: &Plane,
+    input: &Plane,
+    radius: usize,
+    epsilon: f32,
+    shape: impl Fn(f32) -> f32,
+) -> Result<Coefficients, FogError> {
     if (guide.width, guide.height) != (input.width, input.height) {
         return Err(FogError::SizeMismatch);
     }
@@ -54,7 +77,7 @@ pub fn coefficients(
         let variance = (mean_guide_squared.values[i] - guide * guide).max(0.0);
         // Covariance: how much the input changes together with the guide.
         let covariance = a.values[i] - guide * b.values[i];
-        a.values[i] = covariance / (variance + epsilon);
+        a.values[i] = shape(covariance / (variance + epsilon));
         b.values[i] -= a.values[i] * guide;
     }
 
