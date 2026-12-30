@@ -28,7 +28,7 @@ function process(page: Page, steps: Step[]) {
     const engine = new FogEngine();
     const results: { sum: number; milliseconds: number }[] = [];
     for (const { scene, continues, mode } of steps) {
-      const settings = { ...DEFAULT_SETTINGS, clahe: false, mode: mode ?? "balanced" };
+      const settings = { ...DEFAULT_SETTINGS, mode: mode ?? "balanced" };
       const { image, milliseconds } = await engine.process(
         picture(scene),
         settings,

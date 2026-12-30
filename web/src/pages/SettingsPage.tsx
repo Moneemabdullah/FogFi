@@ -75,12 +75,12 @@ export function SettingsPage() {
       </fieldset>
 
       <fieldset className="panel">
-        <legend>Contrast</legend>
+        <legend>Effects</legend>
         <label className="check">
           <input
             type="checkbox"
-            checked={settings.clahe}
-            onChange={(event) => update({ clahe: event.target.checked })}
+            checked={settings.contrast}
+            onChange={(event) => update({ contrast: event.target.checked })}
           />
           Raise contrast after fog removal (CLAHE)
         </label>
@@ -88,8 +88,16 @@ export function SettingsPage() {
           name="claheClip"
           label="Contrast limit"
           hint="Higher values show more detail and more noise (clip limit)."
-          disabled={!settings.clahe}
+          disabled={!settings.contrast}
         />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={settings.sharpen}
+            onChange={(event) => update({ sharpen: event.target.checked })}
+          />
+          Sharpen lines and shapes after fog removal
+        </label>
       </fieldset>
 
       <fieldset className="panel">

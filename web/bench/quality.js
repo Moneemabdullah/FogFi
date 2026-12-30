@@ -24,14 +24,15 @@ const SIZES = [
 
 const round = (value) => Number(value.toFixed(1));
 
-for (const clahe of [false, true]) {
+for (const effects of [false, true]) {
   const rows = [];
   for (const name of Object.keys(SCENES)) {
     for (const [width, height] of SIZES) {
       const scene = makeScene(name, width, height);
       const settings = new engine.FogSettings();
       settings.estimationSide = ESTIMATION_SIDE.balanced;
-      if (!clahe) settings.claheClip = undefined;
+      settings.sharpen = effects;
+      if (!effects) settings.claheClip = undefined;
       const before = scores(scene, scene.foggy);
       const fixed = scores(scene, engine.removeFog(scene.foggy, width, height, settings));
       settings.autoStrength = true;
@@ -52,6 +53,6 @@ for (const clahe of [false, true]) {
       steps.free();
     }
   }
-  console.log(clahe ? "DCP + CLAHE" : "DCP only", "(0 is best, 255 is worst)");
+  console.log(effects ? "With both effects" : "Only fog removal", "(0 is best, 255 is worst)");
   console.table(rows);
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useSettings } from "../settings";
+import { useSettings, type Settings } from "../settings";
 import { Measurements } from "./Measurements";
 import { freeCanvas } from "./openPhoto";
 import { useExplanation, type Explanation } from "./useExplanation";
@@ -90,7 +90,7 @@ export function HowItWorks({
                 {settings.autoStrength && ", chosen automatically"}. Below 100 %, a little fog
                 stays on purpose, because distant objects look unnatural without any.
               </p>
-              <Steps original={explanation.original} steps={explanation.steps} raised={settings.clahe} />
+              <Steps original={explanation.original} steps={explanation.steps} effects={settings} />
             </>
           )}
         </section>
@@ -138,8 +138,10 @@ function Formula() {
 function Steps({
   original,
   steps,
-  raised,
-}: Pick<Explanation, "original" | "steps"> & { raised: boolean }) {
+  effects: { contrast, sharpen },
+}: Pick<Explanation, "original" | "steps"> & {
+  effects: Pick<Settings, "contrast" | "sharpen">;
+}) {
   const [red, green, blue] = steps.light.map(Math.round);
   return (
     <ol className="how-steps">
@@ -182,10 +184,11 @@ function Steps({
         The formula is solved for J, the clear picture. Very dark parts of the map are limited, to
         keep noise low.
       </Step>
-      {raised && (
+      {(contrast || sharpen) && (
         <Step number={7} title="Final result" picture={steps.enhanced}>
-          The contrast is raised in small areas, and faint details become clearer. Smooth sky is
-          left calm.
+          With the effects that you added.
+          {contrast && " The contrast is raised in small areas, but not in smooth sky."}
+          {sharpen && " Lines and shapes are strengthened where the fog was."}
         </Step>
       )}
     </ol>

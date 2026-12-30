@@ -1,27 +1,34 @@
 //! Detail: makes faint shapes in the fog easier to see.
 //!
 //! Fog removal amplifies everything the fog had weakened: the outline of a car, but
-//! also camera noise and the squares of JPEG files. Two guided filters tell them
-//! apart. The first removes the finest, weakest differences, which are mostly noise.
-//! The second removes shapes as well, so the difference between the two results is
-//! the shapes. That difference is added.
+//! also camera noise and the squares of JPEG files. Three guided filters tell them
+//! apart. The first removes only the weakest differences, which are mostly noise. The
+//! second removes shapes as well, and the third only the fine lines. What the second
+//! and the third lose compared with the first is added, so shapes and lines get
+//! stronger.
 
 use crate::errors::FogError;
-use crate::guided_filter::{Coefficients, coefficients};
+use crate::guided_filter::{Coefficients, coefficients, without_noise};
 use crate::image::{Plane, RgbaImage, brightness, scaled, to_byte};
 
-/// Reach of the two filters in pixels, for an image with `REFERENCE_SIDE`.
+/// Reach of the filters in pixels, for an image with `REFERENCE_SIDE`.
 const NOISE_RADIUS: usize = 4;
 const SHAPE_RADIUS: usize = 24;
+const FINE_RADIUS: usize = 2;
 
-/// What counts as an edge that must stay. Higher values smooth more.
-const NOISE_EPSILON: f32 = 0.0015;
+/// What counts as an edge that must stay. Higher values smooth more. A higher value
+/// for noise also removes the texture of trees and roads, which then look smeared.
+const NOISE_EPSILON: f32 = 0.0007;
 const SHAPE_EPSILON: f32 = 0.02;
+const FINE_EPSILON: f32 = 0.02;
 
 /// How much of the shapes is added where the fog was densest. Less for live
 /// pictures, whose noise is not removed.
-const GAIN: f32 = 2.0;
+const GAIN: f32 = 1.5;
 const LIVE_GAIN: f32 = 1.5;
+
+/// The same for the fine lines. Live pictures do without, to save time.
+const FINE_GAIN: f32 = 1.5;
 
 /// Longest side of the image for which the reach is given.
 const REFERENCE_SIDE: usize = 640;
@@ -43,18 +50,19 @@ pub(crate) fn sharpen(
     let image = RgbaImage::new(data, width, height)?;
     let level = Plane::from_colors(image, brightness);
     let side = width.max(height);
-    let filter = |guide: &Plane, radius, epsilon| {
-        let new_side = guide.width().max(guide.height());
-        let radius = scaled(radius, new_side, side.min(REFERENCE_SIDE)).max(1);
-        coefficients(guide, guide, radius, epsilon)
-    };
     let copies = image.shrunk(if live_side == 0 { LONGEST } else { live_side });
     let small = copies.as_ref().map_or(image, |copies| copies.average());
     let guide = Plane::from_colors(small, brightness);
-    let flat = filter(&guide, SHAPE_RADIUS, SHAPE_EPSILON)?;
-    // Both cases add GAIN * (start - flat) to the start, as one filter.
+    let new_side = guide.width().max(guide.height());
+    let reach = |radius| scaled(radius, new_side, side.min(REFERENCE_SIDE)).max(1);
+    let flat = coefficients(&guide, &guide, reach(SHAPE_RADIUS), SHAPE_EPSILON)?;
+    // Both cases add GAIN * (start - flat) to the start, as one filter. The first also
+    // adds FINE_GAIN * (start - soft).
     let new_level = if live_side == 0 {
-        filter(&guide, NOISE_RADIUS, NOISE_EPSILON)?.combined(1.0 + GAIN, &flat, -GAIN)
+        let soft = coefficients(&guide, &guide, reach(FINE_RADIUS), FINE_EPSILON)?;
+        without_noise(&guide, reach(NOISE_RADIUS), NOISE_EPSILON)?
+            .combined(1.0 + GAIN + FINE_GAIN, &flat, -GAIN)
+            .combined(1.0, &soft, -FINE_GAIN)
     } else {
         Coefficients::unchanged(&guide).combined(1.0 + LIVE_GAIN, &flat, -LIVE_GAIN)
     }
@@ -132,6 +140,16 @@ mod tests {
             .map(|i| level(i % SIDE, i / SIDE))
             .collect();
         assert!(spread(&sharpened(level, 1.0, 0)) < spread(&before) / 2.0);
+    }
+
+    #[test]
+    fn fine_texture_becomes_sharper() {
+        // Thin stripes, weak like the bark of a tree in fog.
+        let stripes = |x: usize, _: usize| if x % 4 < 2 { 100 } else { 112 };
+        let result = sharpened(stripes, 1.0, 0);
+        let at = |x: usize| i32::from(result[64 * SIDE + x]);
+        let difference = (at(66) + at(67) - at(64) - at(65)) / 2;
+        assert!(difference >= 15, "12 levels became {difference}");
     }
 
     #[test]

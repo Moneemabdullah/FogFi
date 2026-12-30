@@ -36,6 +36,8 @@ pub struct FogSettings {
     /// Contrast limit of CLAHE, at least 1. `undefined` turns CLAHE off.
     #[wasm_bindgen(js_name = claheClip)]
     pub clahe_clip: Option<f32>,
+    /// `true` strengthens lines and shapes at the end.
+    pub sharpen: bool,
     /// Longest side, in pixels, of the smaller copy on which the fog is estimated.
     /// Smaller is faster and less precise. 0 estimates at full size.
     #[wasm_bindgen(js_name = estimationSide)]
@@ -59,6 +61,7 @@ impl FogSettings {
             dark_kernel: defaults.dark_kernel as u32,
             guided_radius: defaults.guided_radius as u32,
             clahe_clip: defaults.clahe_clip,
+            sharpen: defaults.sharpen,
             estimation_side: defaults.estimation_side as u32,
             live_side: defaults.live_side as u32,
         }
@@ -74,6 +77,7 @@ impl FogSettings {
             dark_kernel: self.dark_kernel as usize,
             guided_radius: self.guided_radius as usize,
             clahe_clip: self.clahe_clip,
+            sharpen: self.sharpen,
             estimation_side: self.estimation_side as usize,
             live_side: self.live_side as usize,
             ..FogParams::default()

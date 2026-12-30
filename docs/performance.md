@@ -14,6 +14,10 @@ laptop in Node.js, Balanced mode, median:
 | 1280 × 720 | 63 ms | 107 ms | 234 ms |
 | 3264 × 2448 | 434 ms | not used | 957 ms |
 
+On 30 December 2026 the detail step got a third filter for photos and video files, so
+that they stay sharp. A rough comparison on the same laptop, again busy, showed 18 to
+38 % more time for them. Live pictures do not use the third filter.
+
 Measure again with `npm run bench -- --chrome` on an idle computer.
 
 ## Time for one frame
@@ -77,4 +81,4 @@ decoding and encoding. Processing took about 12 seconds.
 1. Choose Fast mode.
 2. Choose a lower resolution. Half the width means a quarter of the pixels.
 3. Lower the frame limit. This also saves battery.
-4. Turn off CLAHE in Settings.
+4. Turn off the effects Contrast and Sharpen.

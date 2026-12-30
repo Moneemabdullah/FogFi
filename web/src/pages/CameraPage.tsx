@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Effects } from "../Effects";
 import { CameraSession, type Report } from "../camera/CameraSession";
 import type { ScreenProps } from "../files";
 import { keepScreenOn } from "../keepScreenOn";
@@ -178,6 +179,7 @@ export function CameraPage({ incoming }: ScreenProps) {
       )}
 
       <section aria-label="Camera settings">
+        <Effects />
         <div className="camera-settings">
           {on && cameras.length > 1 && (
             <label className="field">

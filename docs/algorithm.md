@@ -120,7 +120,10 @@ differences into strong noise. `t_min` prevents that.
 
 Contrast Limited Adaptive Histogram Equalization raises the contrast separately in
 8 × 8 areas and blends between them. The clip limit keeps it from amplifying noise. It
-changes only the brightness, so colours do not shift. "DCP only" skips this step.
+changes only the brightness, so colours do not shift.
+
+This step and the next one are effects: FogFi only removes the fog until the user adds
+them with the buttons "Contrast" and "Sharpen".
 
 Where less than half of the light passes the fog, the contrast is raised less, because
 little but noise is left there.
@@ -128,19 +131,26 @@ little but noise is left there.
 ## 7. Detail
 
 Fog removal amplifies faint shapes, but also camera noise and the squares of JPEG
-files. Two guided filters tell them apart:
+files. Three guided filters tell them apart:
 
 ```
-calm = the picture without its finest, weakest differences (noise)
+calm = the picture without its weakest differences (noise)
 flat = the picture without its shapes
-result = calm + 2 · (calm − flat)
+soft = the picture without its fine lines
+result = calm + 1.5 · (calm − flat) + 1.5 · (calm − soft)
 ```
+
+The filter for `calm` has a steeper limit between noise and texture than a normal
+guided filter. With the normal one, removing the noise also removed the weak texture of
+trees and roads, and photos looked smeared.
 
 The more fog was removed, the more of this change is used, so clear areas keep their
-fine texture. "DCP only" skips this step too.
+fine texture.
+
+Only this step removes noise, so contrast without sharpening shows a little more grain.
 
 Live pictures have to keep up with the camera. For them, `flat` is calculated on a copy
-of 240 pixels, and the noise stays. Photos and video files get the full version.
+of 240 pixels, the noise stays, and `soft` is left out. Photos and video files get the full version.
 
 ## Fast, Balanced and Quality
 

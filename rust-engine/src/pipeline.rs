@@ -33,6 +33,8 @@ pub struct FogParams {
     /// `Some(limit)` raises contrast with CLAHE at the end, limit at least 1.
     /// `None` skips CLAHE.
     pub clahe_clip: Option<f32>,
+    /// Strengthens lines and shapes at the end, mostly where the fog was dense.
+    pub sharpen: bool,
     /// Longest side, in pixels, of the smaller copy on which the fog is estimated.
     /// Smaller is faster and less precise. 0 estimates at full size.
     pub estimation_side: usize,
@@ -51,6 +53,7 @@ impl Default for FogParams {
             guided_radius: 60,
             guided_epsilon: 0.001,
             clahe_clip: Some(2.0),
+            sharpen: true,
             estimation_side: 0,
             live_side: 0,
         }
@@ -242,17 +245,17 @@ fn apply(
         steps.clear = clear.clone();
     }
 
-    match params.clahe_clip {
-        Some(limit) => {
-            let (width, height) = (image.width(), image.height());
-            let mut result = clahe(RgbaImage::new(&clear, width, height)?, limit, &contrast)?;
-            // Frees memory before the next step needs some.
-            drop((clear, contrast, transmission));
-            sharpen(&mut result, width, height, &fog, params.live_side)?;
-            Ok(result)
-        }
-        None => Ok(clear),
+    let (width, height) = (image.width(), image.height());
+    let mut result = match params.clahe_clip {
+        Some(limit) => clahe(RgbaImage::new(&clear, width, height)?, limit, &contrast)?,
+        None => clear,
+    };
+    // Frees memory before the next step needs some.
+    drop((contrast, transmission));
+    if params.sharpen {
+        sharpen(&mut result, width, height, &fog, params.live_side)?;
     }
+    Ok(result)
 }
 
 #[cfg(test)]
@@ -628,15 +631,22 @@ mod tests {
     fn the_explanation_ends_with_the_normal_result() {
         let foggy = foggy_scene();
         let image = RgbaImage::new(&foggy, WIDTH, HEIGHT).unwrap();
-        for (clahe_clip, estimation_side) in [(None, 0), (Some(2.0), 0), (Some(2.0), 40)] {
+        for (clahe_clip, sharpen, estimation_side) in [
+            (None, false, 0),
+            (None, true, 0),
+            (Some(2.0), false, 0),
+            (Some(2.0), true, 40),
+        ] {
             let params = FogParams {
                 clahe_clip,
+                sharpen,
                 estimation_side,
                 ..small_params()
             };
             let steps = explain_fog(image, &params).unwrap();
             assert!(steps.enhanced == remove_fog(image, &params).unwrap());
-            assert_eq!(steps.clear == steps.enhanced, clahe_clip.is_none());
+            let no_effects = clahe_clip.is_none() && !sharpen;
+            assert_eq!(steps.clear == steps.enhanced, no_effects);
             assert_eq!(steps.strength, params.omega);
             for map in [
                 &steps.dark_channel,

@@ -35,7 +35,8 @@ export function About() {
             <strong>Reconstruction:</strong> calculates the scene without the fog.
           </li>
           <li>
-            <strong>CLAHE:</strong> raises the contrast in each part of the picture.
+            <strong>Effects, if you add them:</strong> CLAHE raises the contrast in each part of
+            the picture, and sharpening strengthens lines and shapes.
           </li>
         </ol>
         <p>Open a photo and choose “How it works” to see these steps on your own picture.</p>

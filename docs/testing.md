@@ -31,15 +31,15 @@ Changes reach `main` only through a pull request whose `check` job has passed.
 with the true picture. Run it before and after changing the engine. `npm test` checks
 limits for the same scenes. The scores cannot replace looking at real photos.
 
-Balanced mode with CLAHE at 640 × 480: without processing, before sky protection, and
+Balanced mode with both effects at 640 × 480: without processing, before sky protection, and
 now. The numbers are the usual error of a colour value: 0 is best, 255 is worst.
 
 | Scene | Sky before | Sky now | Land unprocessed | Land before | Land now |
 |---|---|---|---|---|---|
-| Clear day, white sky | 51.2 | 3.4 | 1.2 | 16.1 | 16.7 |
-| Light fog, grey sky | 57.1 | 3.9 | 58.4 | 41.3 | 40.9 |
-| Light fog, pale blue sky | 51.0 | 3.9 | 57.2 | 40.7 | 40.7 |
-| Dense fog | 31.1 | 27.4 | 97.7 | 58.0 | 54.4 |
+| Clear day, white sky | 51.2 | 3.4 | 1.2 | 16.1 | 16.8 |
+| Light fog, grey sky | 57.1 | 3.9 | 58.4 | 41.3 | 41.6 |
+| Light fog, pale blue sky | 51.0 | 3.9 | 57.2 | 40.7 | 41.4 |
+| Dense fog | 31.1 | 28.9 | 97.7 | 58.0 | 55.0 |
 
 In the last scene there is fog everywhere, so the sky is not protected: the same rule
 would hide a car in dense fog.

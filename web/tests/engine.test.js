@@ -77,12 +77,13 @@ test("offers the documented defaults", () => {
   assert.equal(defaults.darkKernel, 15);
   assert.equal(defaults.guidedRadius, 60);
   assert.equal(defaults.claheClip, 2);
+  assert.equal(defaults.sharpen, true);
   assert.equal(defaults.estimationSide, 0);
 });
 
 test("removes fog and leaves the input unchanged", () => {
   const input = foggy.slice();
-  const result = removeFog(input, WIDTH, HEIGHT, settings({ claheClip: undefined }));
+  const result = removeFog(input, WIDTH, HEIGHT, settings({ claheClip: undefined, sharpen: false }));
 
   assert.ok(result instanceof Uint8ClampedArray);
   assert.equal(result.length, input.length);
@@ -98,16 +99,18 @@ test("the sky stays clean while the fog is removed from the land", () => {
   for (const name of Object.keys(SCENES)) {
     const scene = makeScene(name, 640, 480);
     const before = scores(scene, scene.foggy);
-    for (const claheClip of [undefined, 2]) {
+    for (const [claheClip, sharpen] of [[undefined, false], [undefined, true], [2, false], [2, true]]) {
       for (const estimationSide of [0, 192, 320]) {
-        const options = Object.assign(new FogSettings(), { claheClip, estimationSide });
+        const options = Object.assign(new FogSettings(), { claheClip, sharpen, estimationSide });
         const after = scores(scene, removeFog(scene.foggy, 640, 480, options));
-        const label = `${name}, CLAHE ${claheClip}, side ${estimationSide}`;
+        const label = `${name}, CLAHE ${claheClip}, sharpen ${sharpen}, side ${estimationSide}`;
         // In dense fog everywhere, a sky cannot be told from fog that hides something.
         // A deep blue sky gets too dark: a known limit.
         if (name !== "dense fog" && name !== "clear day, blue sky") {
           assert.ok(after.sky < 5, `${label}: sky error ${after.sky}`);
-          assert.ok(after.skyGrain < before.skyGrain * 1.5, `${label}: grain ${after.skyGrain}`);
+          // Only the sharpening removes noise, so contrast alone shows a little more.
+          const limit = claheClip && !sharpen ? 1.65 : 1.5;
+          assert.ok(after.skyGrain < before.skyGrain * limit, `${label}: grain ${after.skyGrain}`);
         }
         // CLAHE changes the contrast more than a light haze does.
         if (before.land > 10 && !(name === "light haze" && claheClip)) {
@@ -129,6 +132,7 @@ test("every setting reaches the engine", () => {
     { guidedRadius: 4 },
     { claheClip: 4 },
     { claheClip: undefined },
+    { sharpen: false },
     { estimationSide: 40 },
     { liveSide: 100 },
   ]) {
@@ -165,7 +169,7 @@ test("throws readable errors and keeps working afterwards", () => {
 
 test("estimating on a smaller copy gives nearly the same result", () => {
   const run = (estimationSide) =>
-    removeFog(foggy, WIDTH, HEIGHT, settings({ claheClip: undefined, estimationSide }));
+    removeFog(foggy, WIDTH, HEIGHT, settings({ claheClip: undefined, sharpen: false, estimationSide }));
   const full = run(0);
   const change = meanSquaredError(full, foggy);
   for (const side of [120, 80, 40]) {
@@ -184,7 +188,7 @@ test("works for tiny, thin and very wide images with every estimation side", () 
         pixels,
         width,
         height,
-        settings({ claheClip: undefined, estimationSide }),
+        settings({ claheClip: undefined, sharpen: false, estimationSide }),
       );
       // A plain image must stay plain and keep its colour: it is all "fog".
       assert.equal(result.length, pixels.length);
@@ -198,7 +202,7 @@ test("works for tiny, thin and very wide images with every estimation side", () 
 
 test("a video changes the fog colour slowly until reset", () => {
   const video = new VideoFogRemover();
-  const options = settings({ claheClip: undefined, estimationSide: 80 });
+  const options = settings({ claheClip: undefined, sharpen: false, estimationSide: 80 });
   const next = () => video.process(foggy, WIDTH, HEIGHT, options);
   const single = removeFog(foggy, WIDTH, HEIGHT, options);
   assert.ok(samePixels(next(), single), "the first frame has nothing before it");
@@ -226,14 +230,15 @@ test("explains every step and ends with the same picture as removeFog", () => {
     {},
     { estimationSide: 40 },
     { claheClip: undefined },
+    { sharpen: false },
     { autoStrength: true, estimationSide: 80 },
   ]) {
     const label = JSON.stringify(change);
     const options = settings(change);
     const steps = explainFog(foggy, WIDTH, HEIGHT, options);
     assert.ok(samePixels(steps.enhanced, removeFog(foggy, WIDTH, HEIGHT, options)), label);
-    const withoutContrast = settings({ ...change, claheClip: undefined });
-    assert.ok(samePixels(steps.clear, removeFog(foggy, WIDTH, HEIGHT, withoutContrast)), label);
+    const withoutEffects = settings({ ...change, claheClip: undefined, sharpen: false });
+    assert.ok(samePixels(steps.clear, removeFog(foggy, WIDTH, HEIGHT, withoutEffects)), label);
 
     for (const name of ["darkChannel", "roughTransmission", "transmission"]) {
       const map = steps[name];
