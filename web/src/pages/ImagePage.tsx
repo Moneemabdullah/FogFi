@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Effects } from "../Effects";
 import { FogEngine } from "../engine/FogEngine";
 import { isVideo, useFileDrop, type ScreenProps } from "../files";
 import { CompareSlider } from "../images/CompareSlider";
@@ -34,7 +35,7 @@ const VIEWS = [
     name: "Smoothed fog map",
     hint: "Dark means dense fog. The map follows the edges in the photo.",
   },
-  { step: "clear", name: "Fog removed", hint: "Before the contrast is raised." },
+  { step: "clear", name: "Fog removed", hint: "Without the added effects." },
 ] as const;
 
 /**
@@ -65,8 +66,9 @@ export function ImagePage({ incoming, open }: ScreenProps) {
   const current = result && result.photo === photo ? result : null;
   const busy = opening || removing;
 
-  // Without CLAHE, the picture without fog is already the final result.
-  const views = VIEWS.filter(({ step }) => step !== "clear" || settings.clahe);
+  // Without effects, the picture without fog is already the final result.
+  const effects = settings.contrast || settings.sharpen;
+  const views = VIEWS.filter(({ step }) => step !== "clear" || effects);
   const view = views.includes(chosenView) ? chosenView : VIEWS[0];
   const { explanation, failed } = useExplanation(
     view.step && current && !busy ? current.photo.canvas : null,
@@ -239,32 +241,7 @@ export function ImagePage({ incoming, open }: ScreenProps) {
                 }
               />
             </div>
-            <div className="choices">
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="method"
-                  checked={!settings.clahe}
-                  onChange={() => update({ clahe: false })}
-                />
-                <span>
-                  <strong>DCP only</strong>
-                  <small>Removes fog</small>
-                </span>
-              </label>
-              <label className="choice">
-                <input
-                  type="radio"
-                  name="method"
-                  checked={settings.clahe}
-                  onChange={() => update({ clahe: true })}
-                />
-                <span>
-                  <strong>DCP + CLAHE</strong>
-                  <small>Also raises contrast</small>
-                </span>
-              </label>
-            </div>
+            <Effects />
           </fieldset>
         )}
 

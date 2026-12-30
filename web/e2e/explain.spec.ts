@@ -40,6 +40,7 @@ async function openPhoto(page: Page, width = 900, height = 600) {
   await expect(page.getByRole("status")).toHaveText("Done.", { timeout: 60_000 });
 }
 
+const effect = (page: Page, name: string) => page.getByRole("button", { name });
 const opener = (page: Page) => page.getByRole("button", { name: "How it works" });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "How it works" });
 const picture = (page: Page, name: string) =>
@@ -75,6 +76,8 @@ test.afterEach(async ({ page }) => {
 
 test("shows every step and the numbers for the user's photo", async ({ page }, info) => {
   await openPhoto(page);
+  await effect(page, "Contrast").click();
+  await effect(page, "Sharpen").click();
   await opener(page).click();
   await expect(dialog(page).getByRole("listitem").first()).toBeVisible({ timeout: 30_000 });
 
@@ -154,9 +157,8 @@ test("can be closed while it is still working", async ({ page }) => {
   await expect(opener(page)).toBeFocused();
 });
 
-test("DCP only leaves out the last step", async ({ page }, info) => {
+test("without effects there is no last step", async ({ page }, info) => {
   await openPhoto(page, 400, 900); // upright, as from a phone
-  await page.getByRole("radio", { name: "DCP only" }).check();
   await opener(page).click();
   await expect(picture(page, "Fog removed")).toBeVisible({ timeout: 30_000 });
   await expect(picture(page, "Final result")).toHaveCount(0);
@@ -190,7 +192,10 @@ test("a step can be compared with the photo and saved, without the window", asyn
   await openPhoto(page);
   const view = (name: string) => page.getByRole("radio", { name, exact: true });
   await expect(view("Final result")).toBeChecked();
+  await expect(view("Fog removed")).toHaveCount(0);
   const status = page.getByRole("status");
+  await effect(page, "Contrast").click();
+  await expect(view("Fog removed")).toBeVisible();
 
   for (const name of ["Dark channel", "Rough fog map", "Smoothed fog map", "Fog removed"]) {
     await view(name).check();
@@ -218,9 +223,9 @@ test("a step can be compared with the photo and saved, without the window", asyn
     )
     .toBe(255);
 
-  // Without CLAHE, the picture without fog is the final result.
+  // Without effects, the picture without fog is the final result.
   await view("Fog removed").check();
-  await page.getByRole("radio", { name: "DCP only" }).check();
+  await effect(page, "Contrast").click();
   await expect(view("Fog removed")).toHaveCount(0);
   await expect(view("Final result")).toBeChecked();
   await expect(page.getByRole("img", { name: "Enhanced photo" })).toBeVisible();

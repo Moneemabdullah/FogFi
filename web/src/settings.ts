@@ -15,10 +15,12 @@ export interface Settings {
   darkKernel: number;
   /** Reach of the guided filter in pixels. */
   guidedRadius: number;
-  /** false = DCP only, true = DCP + CLAHE. */
-  clahe: boolean;
+  /** Effect after the fog removal: raises the contrast with CLAHE. */
+  contrast: boolean;
   /** Contrast limit of CLAHE, at least 1. */
   claheClip: number;
+  /** Effect after the fog removal: strengthens lines and shapes. */
+  sharpen: boolean;
   /** Longest side of processed video and camera frames, in pixels. */
   frameSize: number;
   /** Most camera frames to process per second. */
@@ -32,8 +34,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   minTransmission: 0.25,
   darkKernel: 15,
   guidedRadius: 60,
-  clahe: true,
+  contrast: false,
   claheClip: 2,
+  sharpen: false,
   frameSize: 640,
   cameraFps: 15,
 };
@@ -68,7 +71,8 @@ export function loadSettings(): Settings {
     settings.mode = saved.mode;
   }
   if (typeof saved.autoStrength === "boolean") settings.autoStrength = saved.autoStrength;
-  if (typeof saved.clahe === "boolean") settings.clahe = saved.clahe;
+  if (typeof saved.contrast === "boolean") settings.contrast = saved.contrast;
+  if (typeof saved.sharpen === "boolean") settings.sharpen = saved.sharpen;
   for (const key of Object.keys(RANGES) as (keyof typeof RANGES)[]) {
     const value = saved[key];
     const { min, max } = RANGES[key];

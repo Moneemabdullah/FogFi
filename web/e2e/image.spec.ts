@@ -87,8 +87,8 @@ function pixel(page: Page, label: string, x: number, y: number) {
 }
 
 /** Checks the picture on the screen against the engine's own result. */
-function matchesEngine(page: Page, clahe: boolean) {
-  return page.evaluate(async (clahe) => {
+function matchesEngine(page: Page, effects: { contrast?: boolean; sharpen?: boolean } = {}) {
+  return page.evaluate(async (effects) => {
     const load = (path: string) => import(/* @vite-ignore */ path);
     const { FogEngine } = await load("/src/engine/FogEngine.ts");
     const { DEFAULT_SETTINGS } = await load("/src/settings.ts");
@@ -96,10 +96,10 @@ function matchesEngine(page: Page, clahe: boolean) {
       canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height),
     );
     const engine = new FogEngine();
-    const { image } = await engine.process(before, { ...DEFAULT_SETTINGS, clahe });
+    const { image } = await engine.process(before, { ...DEFAULT_SETTINGS, ...effects });
     engine.dispose();
     return after.data.every((value, i) => value === image.data[i]);
-  }, clahe);
+  }, effects);
 }
 
 /** Counts what the page creates and frees. Call before opening the page. */
@@ -162,8 +162,8 @@ test("removes fog and downloads the result as PNG", async ({ page }, info) => {
   await expect(page.getByRole("heading", { name: "holiday.photo.jpg" })).toBeVisible();
   await expect(page.getByTestId("dimensions")).toHaveText("900 × 600 pixels");
   await expect(page.getByTestId("time")).toHaveText(/^[\d.]+ m?s$/);
-  expect(await matchesEngine(page, true)).toBe(true);
-  expect(await matchesEngine(page, false)).toBe(false);
+  expect(await matchesEngine(page)).toBe(true);
+  expect(await matchesEngine(page, { contrast: true })).toBe(false);
   await page.screenshot({ path: info.outputPath("result.png"), fullPage: true });
 
   const saving = page.waitForEvent("download");
@@ -225,14 +225,25 @@ test("the comparison works with mouse, keyboard and touch", async ({ page, hasTo
   }
 });
 
-test("switching the method processes the photo again", async ({ page }) => {
+test("only the fog is removed until effects are added", async ({ page }) => {
   await page.goto("/#/image");
   await choose(page, await photo(page, "a.jpg", 600, 400));
   await done(page);
-  await page.getByRole("radio", { name: "DCP only" }).check();
-  await expect.poll(() => matchesEngine(page, false)).toBe(true);
-  await page.getByRole("radio", { name: "DCP + CLAHE" }).check();
-  await expect.poll(() => matchesEngine(page, true)).toBe(true);
+  const contrast = page.getByRole("button", { name: "Contrast" });
+  const sharpen = page.getByRole("button", { name: "Sharpen" });
+  await expect(contrast).toHaveAttribute("aria-pressed", "false");
+  await expect(sharpen).toHaveAttribute("aria-pressed", "false");
+  expect(await matchesEngine(page)).toBe(true);
+
+  await contrast.click();
+  await expect(contrast).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => matchesEngine(page, { contrast: true })).toBe(true);
+  await sharpen.click();
+  await expect.poll(() => matchesEngine(page, { contrast: true, sharpen: true })).toBe(true);
+  await contrast.click();
+  await expect.poll(() => matchesEngine(page, { sharpen: true })).toBe(true);
+  await sharpen.click();
+  await expect.poll(() => matchesEngine(page)).toBe(true);
 });
 
 test("changed settings apply to the same photo", async ({ page }) => {
@@ -294,7 +305,7 @@ test("the automatic strength shows what was chosen and hands over to the slider"
   await expect(strength).toHaveValue("0.3");
 });
 
-test("the newest photo and method win while an older one is processed", async ({ page }) => {
+test("the newest photo and effects win while an older one is processed", async ({ page }) => {
   const counts = await countResources(page);
   await slowEngine(page, 1000);
   await page.goto("/#/image");
@@ -302,12 +313,12 @@ test("the newest photo and method win while an older one is processed", async ({
   const small = await photo(page, "small.jpg", 300, 200);
   await choose(page, large);
   await expect(page.getByRole("status")).toContainText("Removing fog…");
-  await page.getByRole("radio", { name: "DCP only" }).check();
+  await page.getByRole("button", { name: "Sharpen" }).click();
   await expect(page.getByRole("status")).toContainText("Removing fog…");
   await choose(page, small);
   await done(page);
   await expect(page.getByRole("heading", { name: "small.jpg" })).toBeVisible();
-  expect(await matchesEngine(page, false)).toBe(true);
+  expect(await matchesEngine(page, { sharpen: true })).toBe(true);
 
   // The engine of the large photo was stopped, so its result can never arrive.
   expect((await counts()).workers).toBe(0);

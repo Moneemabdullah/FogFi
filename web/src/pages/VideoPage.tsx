@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Effects } from "../Effects";
 import { isVideo, useFileDrop, type ScreenProps } from "../files";
 import { keepScreenOn } from "../keepScreenOn";
 import { useSettings } from "../settings";
@@ -283,6 +284,7 @@ export function VideoPage({ incoming, open }: ScreenProps) {
             fail, so process them in shorter parts.
           </p>
         )}
+        {plan && !running && <Effects />}
         {plan && (
           <div className="actions">
             {/* One button, so that keyboard focus stays on it. */}

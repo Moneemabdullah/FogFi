@@ -20,7 +20,8 @@ self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
     engineSettings.minTransmission = settings.minTransmission;
     engineSettings.darkKernel = settings.darkKernel;
     engineSettings.guidedRadius = settings.guidedRadius;
-    engineSettings.claheClip = settings.clahe ? settings.claheClip : undefined;
+    engineSettings.claheClip = settings.contrast ? settings.claheClip : undefined;
+    engineSettings.sharpen = settings.sharpen;
     engineSettings.estimationSide = ESTIMATION_SIDE[settings.mode];
     engineSettings.liveSide = data.kind === "remove" && data.live ? LIVE_SIDE : 0;
 
